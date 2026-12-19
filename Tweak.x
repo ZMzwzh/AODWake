@@ -25,18 +25,19 @@ static void AWHideNativeDateViewIfNeeded(UIView *v) {
 
 - (void)layoutSubviews {
     %orig;
-    AWHideNativeDateViewIfNeeded(self);
+    AWHideNativeDateViewIfNeeded((UIView *)self);
     [[AWLockScreenPresenter sharedPresenter] noteLockScreenLayout];
 }
 
 - (void)didMoveToWindow {
     %orig;
-    AWHideNativeDateViewIfNeeded(self);
+    AWHideNativeDateViewIfNeeded((UIView *)self);
     [[AWLockScreenPresenter sharedPresenter] noteLockScreenLayout];
 }
 
 - (void)setHidden:(BOOL)hidden {
-    if (!hidden && self.window != nil && AWPrefBool(@"LockOverlayEnabled", YES)) {
+    UIView *v = (UIView *)self;
+    if (!hidden && v.window != nil && AWPrefBool(@"LockOverlayEnabled", YES)) {
         hidden = YES;   // 系统想重新显示原生时钟时拦住
     }
     %orig(hidden);
