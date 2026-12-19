@@ -102,6 +102,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     NSString *_lastClock;
     NSString *_lastDateText;
     NSString *_weatherText;
+    AWTheme *_fallbackTheme;
     NSInteger _lastBatteryPercent;
     BOOL _lastCharging;
     NSTimeInterval _lastScanTime;
@@ -349,10 +350,28 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 
 #pragma mark 主题应用
 
+/// 没有自定义壁纸时使用的默认主题：粗体大时钟 + 农历日期，背景透明显示系统壁纸
+- (AWTheme *)aw_fallbackTheme {
+    if (!_fallbackTheme) {
+        AWTheme *t = [AWTheme themeWithDefaults];
+        t.identifier = @"__default__";
+        t.file = @"";
+        t.fontName = @"system-heavy";
+        t.colorHex = @"#FFFFFF";
+        t.scale = 1.0;
+        t.offsetY = 0.0;
+        t.dim = 0.0;
+        t.dateStyle = 0;
+        t.depth = NO;
+        t.depthAvailable = NO;
+        _fallbackTheme = t;
+    }
+    return _fallbackTheme;
+}
 - (void)aw_applyTheme:(AWTheme *)theme animated:(BOOL)animated {
     if (!_content || !theme) return;
     AWWallpaperStore *store = [AWWallpaperStore sharedStore];
-    UIImage *wall = [store fullImageForTheme:theme];
+    UIImage *wall = theme.file.length > 0 ? [store fullImageForTheme:theme] : nil;
     UIImage *depth = (theme.depth && theme.depthAvailable) ? [store depthImageForTheme:theme] : nil;
     if (animated) {
         [_content transitionToTheme:theme wallpaper:wall depth:depth duration:0.35];
@@ -480,11 +499,9 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 
     AWWallpaperStore *store = [AWWallpaperStore sharedStore];
     AWTheme *theme = [store currentTheme];
-    if (!theme) {                               // 没有任何壁纸 -> 使用系统原生锁屏外观
-        [self aw_hideRestoreNative];
-        _wasShowing = NO;
-        _tick++;
-        return;
+    if (!theme) {
+        // 还没有配置壁纸：依旧显示 iOS 16 风格粗体大时钟 + 农历日期 + 小组件，背景透出系统壁纸
+        theme = [self aw_fallbackTheme];
     }
 
     NSInteger rev = [store revision];

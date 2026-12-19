@@ -79,9 +79,9 @@
         _showWeatherChip = YES;
         _dateHidden = NO;
 
-        self.backgroundColor = [UIColor blackColor];
+        self.backgroundColor = [UIColor clearColor];
         self.clipsToBounds = YES;
-        self.opaque = YES;
+        self.opaque = NO;
         self.userInteractionEnabled = NO;
         self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 
@@ -210,7 +210,7 @@
     _dateLabel.hidden = _dateHidden;
 
     _dimView.alpha = _theme.dim;
-    _dimView.hidden = NO;
+    _dimView.hidden = (_wallView.image == nil);
     _wallView.hidden = NO;
     _depthView.hidden = !(_theme.depth && _depthImage != nil);
 
@@ -249,7 +249,8 @@
     }
     _theme = [theme copy];
     _clockFontKey = nil;
-    if (wallpaper) _wallView.image = wallpaper;
+    // nil 表示“没有自定义壁纸”，背景保持透明，透出系统锁屏壁纸
+    _wallView.image = wallpaper;
     [self aw_setDepthImage:depthImage];
     [self aw_applyStyleNow];
     [self aw_updateChips];

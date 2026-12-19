@@ -1,8 +1,8 @@
-# AODWake 4.1 —— iOS 16 风格锁屏（自定义壁纸 + 粗体大时钟 + 农历 + 小组件）+ App Store 修复
+# AODWake 4.2 —— iOS 16 风格锁屏（自定义壁纸 + 粗体大时钟 + 农历 + 小组件）+ App Store 修复
 
 面向 **iPhone 6 / iOS 12.5.7（rootful，arm64，Amethyst + Sileo）** 的 SpringBoard 插件 + 图标包（Theos 工程，GitHub Actions 云编译）。
 
-> 4.0 已移除全天候显示（AOD）；4.1 新增**锁屏图库内的「设置」面板**（解决设置里没有插件入口）、**App Store 版本伪装（仅 App Store 生效，默认 18.0）**与**一键修复 App Store**。
+> 4.0 已移除全天候显示（AOD）；4.1 新增锁屏图库内的「设置」面板、App Store 版本伪装与一键修复；**4.2 在没有自定义壁纸时也直接显示 iOS 16 风格粗体大时钟（背景透出系统壁纸）**，并给出设置入口/图标包不生效的排查步骤。
 
 ## 一、功能清单
 
@@ -91,7 +91,39 @@ AODWake/
 - 本地 Theos：`export THEOS=~/theos && make clean package FINALPACKAGE=1`。
 - 安装：Filza 点开 deb → Install；或 `dpkg -i` 后 `killall -9 SpringBoard`。依赖只有 `mobilesubstrate`。
 
-## 七、已知限制与排查
+
+## 七、三个常见问题（对应实际反馈）
+
+### 1）设置里没有「AODWake 锁屏壁纸」入口
+
+iOS 设置 App 只显示 /Library/PreferenceLoader/Preferences 的条目，**必须有 PreferenceLoader**。你的机器（截图确认）没有装它，所以连 SnowBoard 的设置入口也没有。解决：
+
+1. 用 Filza 点开随包提供的 preferenceloader_3.0.3_iphoneos-arm.deb → Install；
+2. 重启/注销 SpringBoard；
+3. 设置里会出现「AODWake 锁屏壁纸」与「SnowBoard」。
+
+即使暂时不装 PreferenceLoader，4.2 也可以在**锁屏长按 → 图库左上角「设置」**里改全部开关（含 App Store 修复），不依赖设置 App。
+
+### 2）图标包不生效
+
+图标主题要靠 SnowBoard / Anemone 启用，而 SnowBoard 1.4.20 的设置面板同样需要一个可用的 PreferenceLoader。按顺序检查：
+
+1. 确认已安装 AODWake 4.2 deb（Sileo → 已安装 里搜 AODWake；或 Filza 看 /Library/MobileSubstrate/DynamicLibraries/AODWake.dylib 是否存在）；
+2. 确认主题文件在：/Library/Themes/AODWake iOS27 Icons.theme/IconBundles/ 里应有 **55 个 png**（Filza 可直接看）；
+3. 安装上面的 preferenceloader_3.0.3 deb → 注销；
+4. 设置 → **SnowBoard** → 主题 / Themes → 勾选 **AODWake iOS27 Icons** → Apply（应用）→ 注销；
+5. 回桌面看图标是否变化。若 SnowBoard 列表里没有该主题：把主题文件夹改名去掉中文/空格再试（如 AODWakeiOS27.theme），或卸载重装 AODWake。
+
+### 3）锁屏时钟不是 iOS 16 风格
+
+4.2 起**没有壁纸也会显示**：粗体大时钟（铺满宽度）+「4月1日周三 · 丙午年二月十四」+ 三个小组件，背景透出系统壁纸。若仍是原样：
+
+1. 确认装的是 4.2，并已注销（killall -9 SpringBoard）；
+2. 长按锁屏 0.45 秒，能弹出图库就说明插件已生效；进「自定锁屏」可再调字体（默认「粗体 · iOS 16」）、大小与位置；
+3. 长按没反应：设置/图库设置里确认「启用锁屏壁纸与自定义时钟」「长按锁屏打开壁纸图库」为开；打开「输出诊断日志」，用 Console/idevicesyslog 看 [AODWake] lock scan:；
+4. 如果装过 WallX 1.0.0，请先卸载（两个插件会同时画锁屏，且 WallX 的细体时钟会盖住新样式）；
+5. 仍然不行时，关闭再打开「启用锁屏壁纸与自定义时钟」或注销一次，让呈现层重新挂载。
+## 八、已知限制与排查
 
 - **未上真机验证**：完成编译/打包/解包校验。时钟不对齐 → 调「时钟位置」或关闭「启用锁屏壁纸与自定义时钟」；开「输出诊断日志」看 `[AODWake]`（`lock scan:`、`gallery presented`、`settings toggle ...` 等）。
 - **景深是近似**，非像素级抠图；无人像或人像不在时钟附近时置灰。
