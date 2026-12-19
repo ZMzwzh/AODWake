@@ -27,9 +27,9 @@ static BOOL AWStoreParseVersion(NSOperatingSystemVersion *out) {
     NSInteger major = parts.count > 0 ? [[parts objectAtIndex:0] integerValue] : 18;
     NSInteger minor = parts.count > 1 ? [[parts objectAtIndex:1] integerValue] : 0;
     NSInteger patch = parts.count > 2 ? [[parts objectAtIndex:2] integerValue] : 0;
-    out->major = major;
-    out->minor = minor;
-    out->patch = patch;
+    out->majorVersion = major;
+    out->minorVersion = minor;
+    out->patchVersion = patch;
     return YES;
 }
 
@@ -54,9 +54,9 @@ static BOOL AWStoreParseVersion(NSOperatingSystemVersion *out) {
 - (BOOL)isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion)version {
     NSOperatingSystemVersion fake = { 0, 0, 0 };
     if (AWStoreParseVersion(&fake)) {
-        if (fake.major != version.major) return fake.major > version.major;
-        if (fake.minor != version.minor) return fake.minor > version.minor;
-        return fake.patch >= version.patch;
+        if (fake.majorVersion != version.majorVersion) return fake.majorVersion > version.majorVersion;
+        if (fake.minorVersion != version.minorVersion) return fake.minorVersion > version.minorVersion;
+        return fake.patchVersion >= version.patchVersion;
     }
     return %orig(version);
 }
