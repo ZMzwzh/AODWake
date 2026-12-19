@@ -1,5 +1,4 @@
 #import "AWLockScreenPresenter.h"
-#import "AODWakeManager.h"
 #import "AWWallpaperStore.h"
 #import "AWWeather.h"
 #import "AWLockContentView.h"
@@ -96,10 +95,8 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     BOOL _started;
     BOOL _showing;
     BOOL _needsScan;
-    BOOL _prevAOD;
-    BOOL _prevAsleep;
+    BOOL _wasShowing;
     BOOL _hasShownBefore;
-    BOOL _pendingWakeAnimation;
     NSInteger _tick;
     NSInteger _appliedRevision;
     NSString *_lastClock;
@@ -166,11 +163,8 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
         return;
     }
     AWLog(@"open-gallery request from settings");
-    [[AODWakeManager sharedManager] wakeFromAODIfNeeded];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if ([AWGalleryViewController isPresented]) return;
-        [AWGalleryViewController presentGallery];
-    });
+    if ([AWGalleryViewController isPresented]) return;
+    [AWGalleryViewController presentGallery];
 }
 
 - (void)noteLockScreenLayout {
@@ -458,27 +452,18 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 
 - (void)aw_tick {
     if (![NSThread isMainThread]) return;
-    AODWakeManager *mgr = [AODWakeManager sharedManager];
-    BOOL aodNow = [mgr isAODActive];
-    BOOL asleepNow = [mgr isDisplayAsleep];
-    // AOD 结束或真正熄屏结束 → 屏幕被点亮：安排一次开屏过渡动画
-    if ((_prevAOD && !aodNow) || (_prevAsleep && !asleepNow && !aodNow)) {
-        if (_hasShownBefore) _pendingWakeAnimation = YES;
-    }
-    _prevAOD = aodNow;
-    _prevAsleep = asleepNow;
-    if (aodNow) return;                          // AOD 窗口盖住一切，不必更新锁屏层
     if (!AWPrefBool(@"LockOverlayEnabled", YES)) {
         [self aw_hideRestoreNative];
+        _wasShowing = NO;
         return;
     }
-    if (asleepNow) return;                       // 真正熄屏中
 
     if (_needsScan || !_dateView || !_dateView.window) {
         [self aw_maybeScan];
     }
     if (!_dateView || !_dateView.window || !AWViewIsVisible(_dateView)) {
         [self aw_hideRestoreNative];
+        _wasShowing = NO;
         _tick++;
         return;
     }
@@ -486,6 +471,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     UIView *host = AWHostViewFor(_dateView);
     if (!host) {
         [self aw_hideRestoreNative];
+        _wasShowing = NO;
         return;
     }
     _host = host;
@@ -496,6 +482,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     AWTheme *theme = [store currentTheme];
     if (!theme) {                               // 没有任何壁纸 -> 使用系统原生锁屏外观
         [self aw_hideRestoreNative];
+        _wasShowing = NO;
         _tick++;
         return;
     }
@@ -512,19 +499,20 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
         if (tr.size.height > 2.0) _content.anchorY = CGRectGetMidY(tr);
     }
 
+    BOOL justAppeared = !_wasShowing;   // 锁屏刚从不可见变为可见（按电源键点亮 / 锁屏出现）
     [self aw_hideNativeLabels:YES];
     _content.hidden = NO;
     _showing = YES;
 
     [self aw_updateClockForce:NO];
 
-    if (_pendingWakeAnimation) {
-        _pendingWakeAnimation = NO;
-        _hasShownBefore = YES;
+    if (_hasShownBefore && justAppeared) {
+        // 开屏过渡动画：黑幕淡出 + 时钟滑上来并放大 + 日期与小组件渐显
         [_content playWakeTransition];
-    } else {
+    } else if (!_hasShownBefore) {
         _hasShownBefore = YES;
     }
+    _wasShowing = YES;
 
     _tick++;
     if ((_tick % 10) == 0) {

@@ -7,7 +7,6 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = AODWake
 AODWake_FILES = Tweak.x \
-	AODWakeManager.m \
 	AWPrefs.m \
 	AWTheme.m \
 	AWImageUtil.m \
