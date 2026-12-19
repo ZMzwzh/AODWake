@@ -215,7 +215,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
         UIView *v = [all objectAtIndex:i];
         if ([AWClassName(v) isEqualToString:@"SBFLockScreenDateView"]) {
             dv = v;
-            if (AWViewIsVisible(v)) break;
+            if (v.window != nil) break;   // 原生容器被我们整体隐藏，不能再按“可见”筛选
         }
     }
     if (!dv) return;
@@ -342,18 +342,39 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 
 - (void)aw_hideNativeLabels:(BOOL)hide {
     if (hide) {
+        // 整个原生日期/时钟容器一起隐藏：防止系统重排或刷新时个别标签又露出来
+        if (_dateView && !_dateView.hidden) _dateView.hidden = YES;
         if (_timeView && !_timeView.hidden) _timeView.hidden = YES;
         if (_dateSysLabel && !_dateSysLabel.hidden) _dateSysLabel.hidden = YES;
     } else {
+        if (_dateView) _dateView.hidden = NO;
         if (_timeView) _timeView.hidden = NO;
         if (_dateSysLabel) _dateSysLabel.hidden = NO;
     }
 }
 
+/// 锁屏是否仍在窗口层级里。
+/// v5.1：不再用“日期视图的几何可见性”判断——滑动解锁/滑出屏幕时日期视图会上移出屏幕或变透明，
+/// 旧逻辑会在那一瞬间把自定义时钟一起撤掉；现在只要它还在 window 里就保持挂载，解锁完成后系统
+/// 销毁锁屏视图（window 变 nil）才恢复原生状态。
+- (BOOL)aw_lockScreenInWindow {
+    if (!_dateView) return NO;
+    UIView *v = _dateView;
+    for (int i = 0; i < 20 && v; i++) {
+        if (v.window != nil) return YES;
+        if (v.superview == nil) break;
+        v = v.superview;
+    }
+    return _dateView.window != nil;
+}
+
 - (void)aw_hideRestoreNative {
-    if (!_showing && (_content == nil || _content.hidden)) return;
-    if (_content) _content.hidden = YES;
     [self aw_hideNativeLabels:NO];
+    if (!_showing && (_content == nil || _content.hidden)) {
+        _showing = NO;
+        return;
+    }
+    if (_content) _content.hidden = YES;
     _showing = NO;
 }
 
@@ -494,7 +515,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     if (_needsScan || !_dateView || !_dateView.window) {
         [self aw_maybeScan];
     }
-    if (!_dateView || !_dateView.window || !AWViewIsVisible(_dateView)) {
+    if (![self aw_lockScreenInWindow]) {
         [self aw_hideRestoreNative];
         _wasShowing = NO;
         _tick++;
@@ -531,12 +552,8 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     }
 
     BOOL justAppeared = !_wasShowing;   // 锁屏刚从不可见变为可见（按电源键点亮 / 锁屏出现）
-    // 只有自定义内容确实挂在锁屏上时才隐藏系统时钟；滑动/切换过程中若被系统移除，立刻恢复原生时间
-    if (_content.superview == host && _content.window != nil) {
-        [self aw_hideNativeLabels:YES];
-    } else {
-        [self aw_hideNativeLabels:NO];
-    }
+    // 锁屏还在窗口里就始终由自定义时钟接管：原生容器保持隐藏，避免滑动过程中原生时间闪现
+    [self aw_hideNativeLabels:YES];
     _content.hidden = NO;
     _showing = YES;
 

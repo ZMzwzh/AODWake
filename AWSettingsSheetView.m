@@ -152,7 +152,9 @@ static UIColor *AWSettingsAccent(void) {
     // ---------- 界面与性能 ----------
     [self aw_section:@"界面与性能" y:y];
     y += 20.0;
-    [self aw_switchRow:@"iPad 风格大 Dock（底部）" key:@"DockStyleEnabled" def:YES y:y];
+    [self aw_switchRow:@"iPad 风格大 Dock（底部，无阴影）" key:@"DockStyleEnabled" def:YES y:y];
+    y += 40.0;
+    [self aw_switchRow:@"主屏与锁屏支持横屏旋转" key:@"LandscapeEnabled" def:YES y:y];
     y += 40.0;
     [self aw_switchRow:@"微信 iPad 模式（有风控，建议小号）" key:@"WeChatPadMode" def:NO y:y];
     y += 36.0;
@@ -166,10 +168,23 @@ static UIColor *AWSettingsAccent(void) {
     [self aw_switchRow:@"流畅模式（降低动画与刷新）" key:@"SmoothMode" def:NO y:y];
     y += 46.0;
 
+    // ---------- 状态栏 ----------
+    [self aw_section:@"状态栏" y:y];
+    y += 20.0;
+    [self aw_switchRow:@"iOS 16 风格图标（电池内显百分比）" key:@"StatusBarStyleEnabled" def:YES y:y];
+    y += 40.0;
+    UILabel *sbNote = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 28.0)];
+    sbNote.numberOfLines = 0;
+    sbNote.text = @"电池重绘为 iOS 16 圆角样式并在内部显示百分比（充电绿/低电量红/低电量模式黄）；信号条圆角化；Wi-Fi 保持系统原生。";
+    sbNote.textColor = [UIColor colorWithWhite:1.0 alpha:0.45];
+    sbNote.font = [UIFont systemFontOfSize:11.0];
+    [_content addSubview:sbNote];
+    y += 34.0;
+
     // ---------- 环境检查 ----------
     [self aw_section:@"环境检查" y:y];
     y += 20.0;
-    UILabel *env = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 96.0)];
+    UILabel *env = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 128.0)];
     env.numberOfLines = 0;
     env.textColor = [UIColor colorWithWhite:1.0 alpha:0.62];
     env.font = [UIFont systemFontOfSize:11.5];
@@ -178,16 +193,20 @@ static UIColor *AWSettingsAccent(void) {
     NSArray *checks = @[
         @"/Library/MobileSubstrate/DynamicLibraries/AODWake.dylib",
         @"/Library/MobileSubstrate/DynamicLibraries/AODWakeStoreFix.dylib",
-        @"/Library/MobileSubstrate/DynamicLibraries/PreferenceLoader.dylib",
-        @"/Library/PreferenceLoader/Preferences/AODWake.plist",
+        @"/Library/MobileSubstrate/DynamicLibraries/AODWakeWeChatPad.dylib",
+        @"/Library/MobileSubstrate/DynamicLibraries/AODWakePrefsInject.dylib",
+        @"/Library/PreferenceBundles/AODWakePrefs.bundle/AODWakePrefs",
         @"/Library/Themes/AODWake iOS27 Icons.theme/IconBundles",
+        @"/Library/MobileSubstrate/DynamicLibraries/PreferenceLoader.dylib",
     ];
     NSArray *titles = @[
         @"AODWake 主插件",
         @"App Store 修复组件",
-        @"PreferenceLoader（设置入口依赖）",
-        @"设置入口 plist",
+        @"微信 iPad 模式组件",
+        @"设置入口注入（设置内直接出现 AODWake）",
+        @"设置面板 AODWakePrefs.bundle",
         @"图标主题（24 个官方 App 图标）",
+        @"PreferenceLoader（可选，非必需）",
     ];
     for (NSUInteger i = 0; i < checks.count && i < titles.count; i++) {
         BOOL exists = [fm fileExistsAtPath:[checks objectAtIndex:i]];
@@ -195,7 +214,7 @@ static UIColor *AWSettingsAccent(void) {
     }
     env.text = envText;
     [_content addSubview:env];
-    y += 96.0;
+    y += 128.0;
     [self aw_button:@"重启设置 App（刷新插件列表）" y:y color:[UIColor whiteColor] action:@selector(aw_restartPrefsTapped)];
     y += 56.0;
 

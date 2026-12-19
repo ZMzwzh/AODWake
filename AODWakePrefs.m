@@ -21,6 +21,18 @@
     NSArray *_specs;
 }
 
+/// 由 AODWakePrefsInject 在「设置」进程里 dlopen 本 bundle 后使用：显式指定 bundle 路径，
+/// 保证 loadSpecifiersFromPlistName:@"Root" 一定能找到本 bundle 里的 Root.plist。
++ (NSBundle *)bundle {
+    NSBundle *b = [NSBundle bundleWithPath:@"/Library/PreferenceBundles/AODWakePrefs.bundle"];
+    return b ?: [NSBundle bundleForClass:self];
+}
+
+- (NSBundle *)bundle {
+    NSBundle *b = [NSBundle bundleWithPath:@"/Library/PreferenceBundles/AODWakePrefs.bundle"];
+    return b ?: [NSBundle bundleForClass:[self class]];
+}
+
 - (id)specifiers {
     if (!_specs) {
         _specs = [self loadSpecifiersFromPlistName:@"Root" target:self];

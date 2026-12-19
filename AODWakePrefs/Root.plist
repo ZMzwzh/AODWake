@@ -102,7 +102,7 @@
 			<key>label</key>
 			<string>界面与性能</string>
 			<key>footerText</key>
-			<string>iPad 风格大 Dock：底部 Dock 改为更大的圆角毛玻璃（iPhone 主屏不支持横屏，横屏时不会出现 Dock）。微信 iPad 模式：仅伪装微信进程的 iPad 形态，微信对非官方 iPad 登录有风控、可能封号，建议用小号并自担风险，开启后重启微信生效。流畅模式：把 SpringBoard 常规动画缩短到 0.65 倍并降低插件刷新频率。</string>
+			<string>iPad 风格大 Dock：隐藏系统原背景与阴影，改为更大的圆角毛玻璃，横屏时自动铺满宽度。横屏旋转：放开主屏与锁屏的系统旋转限制（iPhone 6 默认锁竖屏）。微信 iPad 模式：仅伪装微信进程的 iPad 形态，微信对非官方 iPad 登录有风控、可能封号，建议用小号并自担风险，开启后重启微信生效。流畅模式：把 SpringBoard 常规动画缩短到 0.65 倍并降低插件刷新频率。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -111,6 +111,18 @@
 			<string>iPad 风格大 Dock</string>
 			<key>key</key>
 			<string>DockStyleEnabled</string>
+			<key>defaults</key>
+			<string>com.qwenwork.aodwake</string>
+			<key>default</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>主屏与锁屏支持横屏旋转</string>
+			<key>key</key>
+			<string>LandscapeEnabled</string>
 			<key>defaults</key>
 			<string>com.qwenwork.aodwake</string>
 			<key>default</key>
@@ -139,6 +151,26 @@
 			<string>com.qwenwork.aodwake</string>
 			<key>default</key>
 			<false/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>状态栏</string>
+			<key>footerText</key>
+			<string>iOS 16 风格状态栏：电池重绘为圆角电池并在内部显示百分比（充电绿色、≤20% 红色、低电量模式黄色）；信号条改为圆角四格（取不到系统信号数据时自动保留原生）；Wi-Fi 保持系统原生。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>iOS 16 风格图标（电池内显百分比）</string>
+			<key>key</key>
+			<string>StatusBarStyleEnabled</string>
+			<key>defaults</key>
+			<string>com.qwenwork.aodwake</string>
+			<key>default</key>
+			<true/>
 		</dict>
 		<dict>
 			<key>cell</key>

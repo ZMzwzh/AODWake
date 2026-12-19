@@ -12,16 +12,34 @@
 //
 // SBFLockScreenDateView 是锁屏时钟/日期容器，布局变化时通知呈现层重新对齐与扫描。
 
+// v5.1：整个原生日期/时间容器在布局与入窗时同步隐藏，不再等心跳去逐个找标签，
+// 也不再会在系统每次重排后重新露出来（setHidden 兜底）。
+static void AWHideNativeDateViewIfNeeded(UIView *v) {
+    if (!v) return;
+    if (!AWPrefBool(@"LockOverlayEnabled", YES)) return;
+    if (v.window == nil) return;
+    if (!v.hidden) v.hidden = YES;
+}
+
 %hook SBFLockScreenDateView
 
 - (void)layoutSubviews {
     %orig;
+    AWHideNativeDateViewIfNeeded(self);
     [[AWLockScreenPresenter sharedPresenter] noteLockScreenLayout];
 }
 
 - (void)didMoveToWindow {
     %orig;
+    AWHideNativeDateViewIfNeeded(self);
     [[AWLockScreenPresenter sharedPresenter] noteLockScreenLayout];
+}
+
+- (void)setHidden:(BOOL)hidden {
+    if (!hidden && self.window != nil && AWPrefBool(@"LockOverlayEnabled", YES)) {
+        hidden = YES;   // 系统想重新显示原生时钟时拦住
+    }
+    %orig(hidden);
 }
 
 %end
