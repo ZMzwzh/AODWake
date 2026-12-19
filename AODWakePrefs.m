@@ -68,6 +68,13 @@
     }
 }
 
+/// 「登录修复模式」：关闭版本伪装 + 修复 App Store，避免登录流程因伪装而卡住
+- (void)aw_loginFix {
+    CFPreferencesSetAppValue(CFSTR("StoreSpoofEnabled"), kCFBooleanFalse, CFSTR("com.qwenwork.aodwake"));
+    CFPreferencesAppSynchronize(CFSTR("com.qwenwork.aodwake"));
+    [self aw_repairStore];
+}
+
 /// 「注销 SpringBoard」
 - (void)aw_respring {
     [self aw_killProcess:"SpringBoard"];

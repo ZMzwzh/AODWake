@@ -137,7 +137,12 @@ UIColor *AWColorFromHex(NSString *hex, CGFloat alpha) {
 UIFont *AWFontNamed(NSString *name, CGFloat size) {
     UIFont *f = nil;
     if ([name isKindOfClass:[NSString class]] && name.length > 0 && ![name isEqualToString:@"system"]) {
-        if ([name isEqualToString:@"system-heavy"]) {
+        if ([name isEqualToString:@"system-rounded"]) {
+            // iOS 12 没有 SF Rounded 的系统 API，用圆润的 Arial Rounded MT Bold 近似 iOS 16/27 的圆润粗体
+            f = [UIFont fontWithName:@"ArialRoundedMTBold" size:size];
+            if (!f) f = [UIFont fontWithName:@"AvenirNextRoundedPro-Bold" size:size];
+            if (!f) f = [UIFont systemFontOfSize:size weight:UIFontWeightHeavy];
+        } else if ([name isEqualToString:@"system-heavy"]) {
             f = [UIFont systemFontOfSize:size weight:UIFontWeightHeavy];
         } else if ([name isEqualToString:@"system-black"]) {
             f = [UIFont systemFontOfSize:size weight:UIFontWeightBlack];

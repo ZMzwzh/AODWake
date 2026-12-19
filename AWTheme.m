@@ -11,7 +11,7 @@ static inline CGFloat aw_clamp(CGFloat v, CGFloat lo, CGFloat hi) {
     AWTheme *t = [[AWTheme alloc] init];
     t.identifier = [[NSUUID UUID] UUIDString];
     t.file = @"";
-    t.fontName = @"system-heavy";
+    t.fontName = @"system-rounded";
     t.colorHex = @"#FFFFFF";
     t.scale = 1.0;
     t.offsetY = 0.0;
@@ -19,7 +19,7 @@ static inline CGFloat aw_clamp(CGFloat v, CGFloat lo, CGFloat hi) {
     t.dateStyle = 0;
     t.depth = NO;
     t.depthAvailable = NO;
-    t.styleVersion = 2;
+    t.styleVersion = 3;
     t.createdAt = (NSInteger)[[NSDate date] timeIntervalSince1970];
     return t;
 }
@@ -59,13 +59,14 @@ static inline CGFloat aw_clamp(CGFloat v, CGFloat lo, CGFloat hi) {
     if (v) t.createdAt = [v integerValue];
     if (!t.depthAvailable) t.depth = NO;
 
-    // v2 -> v3：旧版默认的细体时钟升级为 iOS 16 风格粗体；用户自己选过的其他字体保留
-    if (t.styleVersion < 2) {
-        NSArray *oldThin = @[ @"HelveticaNeue-Thin", @"HelveticaNeue-UltraLight", @"HelveticaNeue-Light", @"HelveticaNeue" ];
-        if ([oldThin containsObject:t.fontName] || t.fontName.length == 0) {
-            t.fontName = @"system-heavy";
+    // v3：默认字体换成更圆润的 Arial Rounded 粗体（近似 iOS 16/27 圆润大字）；用户自选字体保留
+    if (t.styleVersion < 3) {
+        NSArray *oldDefaults = @[ @"system-heavy", @"HelveticaNeue-Thin", @"HelveticaNeue-UltraLight",
+                                  @"HelveticaNeue-Light", @"HelveticaNeue" ];
+        if ([oldDefaults containsObject:t.fontName] || t.fontName.length == 0) {
+            t.fontName = @"system-rounded";
         }
-        t.styleVersion = 2;
+        t.styleVersion = 3;
     }
     return t;
 }
@@ -119,6 +120,7 @@ static inline CGFloat aw_clamp(CGFloat v, CGFloat lo, CGFloat hi) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         choices = @[
+            @{@"name": @"system-rounded", @"title": @"圆润 · iOS 16"},
             @{@"name": @"system-heavy", @"title": @"粗体 · iOS 16"},
             @{@"name": @"system-black", @"title": @"特粗"},
             @{@"name": @"system-bold", @"title": @"标准粗体"},

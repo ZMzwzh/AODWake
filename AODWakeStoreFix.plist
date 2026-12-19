@@ -1,7 +1,14 @@
 {
 	Filter = {
 		Bundles = (
-			"com.apple.AppStore"
+			"com.apple.AppStore",
+			"com.i4.aisi",
+			"com.dianhua.aisi",
+			"com.i4.i4tools",
+			"com.aisi.assistant",
+			"com.ashelper.aisi",
+			"cn.i4.aisi",
+			"com.i4tools.aisi"
 		);
 		Executables = (
 			"appstored",

@@ -704,6 +704,13 @@ static UIWindow *sPreviousKeyWindow = nil;
     [self aw_toast:@"已清理 App Store 缓存并重启服务，请重新打开 App Store"];
 }
 
+- (void)settingsSheetDidTapLoginFix {
+    // 登录时先关掉版本伪装：App Store 以为自己是 iOS 18 时，登录流程可能卡在密码后无响应
+    AWPrefSetBool(@"StoreSpoofEnabled", NO);
+    AWRepairAppStore();
+    [self aw_toast:@"已关闭版本伪装并修复；请在 App Store 重新登录，成功后可再开启伪装"];
+}
+
 - (void)settingsSheetDidTapRespring {
     AWKillProcess("SpringBoard");
 }

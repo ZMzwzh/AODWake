@@ -14,7 +14,7 @@ static UIColor *AWSettingsAccent(void) {
 }
 
 + (CGFloat)preferredHeight {
-    return 470.0;
+    return 500.0;
 }
 
 - (instancetype)initWithWidth:(CGFloat)width {
@@ -146,6 +146,41 @@ static UIColor *AWSettingsAccent(void) {
 
     [self aw_button:@"一键修复 App Store（清缓存 + 重启服务）" y:y color:[UIColor whiteColor] action:@selector(aw_repairTapped)];
     y += 52.0;
+    [self aw_button:@"登录修复模式（关闭伪装 + 清缓存，再登录）" y:y color:[UIColor whiteColor] action:@selector(aw_loginFixTapped)];
+    y += 56.0;
+
+    // ---------- 环境检查 ----------
+    [self aw_section:@"环境检查" y:y];
+    y += 20.0;
+    UILabel *env = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 96.0)];
+    env.numberOfLines = 0;
+    env.textColor = [UIColor colorWithWhite:1.0 alpha:0.62];
+    env.font = [UIFont systemFontOfSize:11.5];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSMutableString *envText = [NSMutableString string];
+    NSArray *checks = @[
+        @"/Library/MobileSubstrate/DynamicLibraries/AODWake.dylib",
+        @"/Library/MobileSubstrate/DynamicLibraries/AODWakeStoreFix.dylib",
+        @"/Library/MobileSubstrate/DynamicLibraries/PreferenceLoader.dylib",
+        @"/Library/PreferenceLoader/Preferences/AODWake.plist",
+        @"/Library/Themes/AODWake iOS27 Icons.theme/IconBundles",
+    ];
+    NSArray *titles = @[
+        @"AODWake 主插件",
+        @"App Store 修复组件",
+        @"PreferenceLoader（设置入口依赖）",
+        @"设置入口 plist",
+        @"图标主题（24 个官方 App 图标）",
+    ];
+    for (NSUInteger i = 0; i < checks.count && i < titles.count; i++) {
+        BOOL exists = [fm fileExistsAtPath:[checks objectAtIndex:i]];
+        [envText appendFormat:@"%@ %@\n", exists ? @"✓" : @"✗", [titles objectAtIndex:i]];
+    }
+    env.text = envText;
+    [_content addSubview:env];
+    y += 96.0;
+    [self aw_button:@"重启设置 App（刷新插件列表）" y:y color:[UIColor whiteColor] action:@selector(aw_restartPrefsTapped)];
+    y += 56.0;
 
     // ---------- 其他 ----------
     [self aw_section:@"其他" y:y];
@@ -188,6 +223,16 @@ static UIColor *AWSettingsAccent(void) {
     if ([self.delegate respondsToSelector:@selector(settingsSheetDidTapRepairStore)]) {
         [self.delegate settingsSheetDidTapRepairStore];
     }
+}
+
+- (void)aw_loginFixTapped {
+    if ([self.delegate respondsToSelector:@selector(settingsSheetDidTapLoginFix)]) {
+        [self.delegate settingsSheetDidTapLoginFix];
+    }
+}
+
+- (void)aw_restartPrefsTapped {
+    AWKillProcess("Preferences");
 }
 
 - (void)aw_respringTapped {

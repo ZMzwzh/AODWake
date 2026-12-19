@@ -18,6 +18,11 @@
     [[AWLockScreenPresenter sharedPresenter] noteLockScreenLayout];
 }
 
+- (void)didMoveToWindow {
+    %orig;
+    [[AWLockScreenPresenter sharedPresenter] noteLockScreenLayout];
+}
+
 %end
 
 __attribute__((constructor)) static void aodwake_init(void) {

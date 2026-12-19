@@ -4,6 +4,7 @@
 @protocol AWSettingsSheetDelegate <NSObject>
 - (void)settingsSheetDidChange;
 - (void)settingsSheetDidTapRepairStore;
+- (void)settingsSheetDidTapLoginFix;
 - (void)settingsSheetDidTapRespring;
 - (void)settingsSheetDidTapDone;
 @end

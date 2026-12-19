@@ -150,6 +150,14 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>登录修复模式（关闭伪装 + 清缓存，再登录）</string>
+			<key>action</key>
+			<string>aw_loginFix</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>维护</string>

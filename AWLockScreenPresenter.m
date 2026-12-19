@@ -140,7 +140,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     _timeFmt.dateFormat = AWTimeFormatString();
 
     // 0.5s 轻量心跳：仅在锁屏可见时做少量状态比较
-    NSTimer *t = [NSTimer timerWithTimeInterval:0.5 target:self selector:@selector(aw_tick) userInfo:nil repeats:YES];
+    NSTimer *t = [NSTimer timerWithTimeInterval:0.3 target:self selector:@selector(aw_tick) userInfo:nil repeats:YES];
     _timer = t;
     [[NSRunLoop mainRunLoop] addTimer:t forMode:NSRunLoopCommonModes];
 
@@ -170,6 +170,11 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 
 - (void)noteLockScreenLayout {
     _needsScan = YES;
+    if (![NSThread isMainThread]) return;
+    // 锁屏刚布局时立刻跑一次 tick：先把系统原时钟藏起来、把自定义时钟挂上，避免先闪出原时间
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self aw_tick];
+    });
 }
 
 - (BOOL)isOverlayShowing {
@@ -255,6 +260,10 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 
     _timeView = timeCand;
     _dateSysLabel = dateCand;
+    // 一找到系统时钟就立刻隐藏，避免“先看到原时间几秒”
+    if (AWPrefBool(@"LockOverlayEnabled", YES)) {
+        [self aw_hideNativeLabels:YES];
+    }
     AWLog(@"lock scan: timeView=%d dateLabel=%d", timeCand != nil, dateCand != nil);
 }
 
@@ -517,7 +526,12 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     }
 
     BOOL justAppeared = !_wasShowing;   // 锁屏刚从不可见变为可见（按电源键点亮 / 锁屏出现）
-    [self aw_hideNativeLabels:YES];
+    // 只有自定义内容确实挂在锁屏上时才隐藏系统时钟；滑动/切换过程中若被系统移除，立刻恢复原生时间
+    if (_content.superview == host && _content.window != nil) {
+        [self aw_hideNativeLabels:YES];
+    } else {
+        [self aw_hideNativeLabels:NO];
+    }
     _content.hidden = NO;
     _showing = YES;
 
