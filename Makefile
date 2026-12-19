@@ -24,7 +24,7 @@ AODWake_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore CoreGraphics Cor
 include $(THEOS_MAKE_PATH)/tweak.mk
 
 TWEAK_NAME = AODWakeStoreFix
-AODWakeStoreFix_FILES = AWStoreFix.m
+AODWakeStoreFix_FILES = AWStoreFix.x
 AODWakeStoreFix_CFLAGS = -fobjc-arc -Wno-error -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable
 AODWakeStoreFix_FRAMEWORKS = UIKit Foundation CoreFoundation
 
