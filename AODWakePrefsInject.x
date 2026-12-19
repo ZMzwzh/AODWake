@@ -13,19 +13,6 @@
 #define AWPREFS_CLASS_NAME  "AODWakePrefsController"
 #define AWPREFS_ROW_ID      "AODWAKE_ROW"
 
-// 只声明用到的运行时方法，不依赖 Preferences 私有头
-@interface PSSpecifier : NSObject
-+ (id)preferenceSpecifierNamed:(NSString *)name
-                        target:(id)target
-                           set:(SEL)set
-                           get:(SEL)get
-                        detail:(Class)detail
-                          cell:(int)cell
-                          edit:(SEL)edit;
-- (void)setProperty:(id)value forKey:(NSString *)key;
-- (id)propertyForKey:(NSString *)key;
-@end
-
 static Class AWPrefsControllerClass(void) {
     Class c = objc_getClass(AWPREFS_CLASS_NAME);
     if (c) return c;
@@ -39,9 +26,10 @@ static Class AWPrefsControllerClass(void) {
 
 static BOOL AWPrefsRowExists(NSArray *specs) {
     NSString *rowID = [NSString stringWithUTF8String:AWPREFS_ROW_ID];
+    SEL propSel = sel_registerName("propertyForKey:");
     for (id s in specs) {
-        if (![s respondsToSelector:@selector(propertyForKey:)]) continue;
-        id v = [s propertyForKey:@"id"];
+        if (![s respondsToSelector:propSel]) continue;
+        id v = ((id (*)(id, SEL, id))objc_msgSend)(s, propSel, @"id");
         if ([v isKindOfClass:[NSString class]] && [(NSString *)v isEqualToString:rowID]) return YES;
     }
     return NO;
@@ -59,15 +47,17 @@ static BOOL AWPrefsRowExists(NSArray *specs) {
     Class ps = objc_getClass("PSSpecifier");
     if (!ctrl || !ps) return orig;
 
-    id row = [ps preferenceSpecifierNamed:@"AODWake 锁屏 · Dock · 状态栏"
-                                   target:nil
-                                      set:NULL
-                                      get:NULL
-                                   detail:ctrl
-                                     cell:1          // PSLinkCell
-                                     edit:NULL];
+    SEL makeSel = sel_registerName("preferenceSpecifierNamed:target:set:get:detail:cell:edit:");
+    if (![ps respondsToSelector:makeSel]) return orig;
+    id row = ((id (*)(id, SEL, id, id, SEL, SEL, Class, int, SEL))objc_msgSend)(ps, makeSel,
+                                                                                @"AODWake 锁屏 · Dock · 状态栏",
+                                                                                nil, (SEL)0, (SEL)0,
+                                                                                ctrl, 1 /* PSLinkCell */, (SEL)0);
     if (!row) return orig;
-    [row setProperty:[NSString stringWithUTF8String:AWPREFS_ROW_ID] forKey:@"id"];
+    SEL setPropSel = sel_registerName("setProperty:forKey:");
+    if ([row respondsToSelector:setPropSel]) {
+        ((void (*)(id, SEL, id, id))objc_msgSend)(row, setPropSel, [NSString stringWithUTF8String:AWPREFS_ROW_ID], @"id");
+    }
 
     NSMutableArray *m = [specs mutableCopy];
     [m addObject:row];
