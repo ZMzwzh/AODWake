@@ -8,8 +8,6 @@
 #import <spawn.h>
 #import <sys/wait.h>
 
-extern int posix_spawn(pid_t *pid, const char *path, const void *file_actions, const void *attrp, char *const argv[], char *const envp[]);
-
 @interface PSListController : UIViewController
 - (id)specifiers;
 - (id)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
