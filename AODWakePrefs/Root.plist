@@ -26,7 +26,7 @@
 			<key>label</key>
 			<string>锁屏壁纸（iOS 16 风格 · 粗体大时钟 + 农历）</string>
 			<key>footerText</key>
-			<string>锁屏显示自定义壁纸、铺满宽度的粗体大时钟、日期 + 农历（如「4月1日周三 · 丙午年二月十四」）、电池/日历/天气小组件与景深。按电源键点亮锁屏时有开屏过渡动画。壁纸与配置保存在 /var/mobile/Library/Application Support/AODWake；图标包位于 /Library/Themes/AODWake iOS27 Icons.theme（需 SnowBoard / Anemone 启用）。</string>
+			<string>锁屏显示自定义壁纸、铺满宽度的粗体大时钟、日期 + 农历（如「4月1日周三 · 丙午年二月十四」）、电池/日历/天气小组件与景深。按电源键点亮锁屏时有开屏过渡动画。壁纸与配置保存在 /var/mobile/Library/Application Support/AODWake；图标包位于 /Library/Themes/AODWake iOS27 Icons.theme（需 SnowBoard / Anemone 启用）。若设置里看不到本插件入口（未装 PreferenceLoader），请在锁屏长按进入图库后点左上角「设置」，同样能修改全部开关并修复 App Store。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -95,6 +95,58 @@
 			<string>com.qwenwork.aodwake</string>
 			<key>default</key>
 			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>App Store 修复</string>
+			<key>footerText</key>
+			<string>若 App Store 无法登录或无法下载：① 点下面「一键修复 App Store」（清理 App Store 缓存并重启相关服务）；② 保持「版本伪装」开启、版本选 18.0，可下载要求较高系统版本的 App（只对 App Store / appstored / itunesstored 生效，不修改真实系统，其他 App 不受影响）；③ 仍不行请在 设置 → Apple ID 退出后重新登录或重启手机。注意：若装过 LowerInstall 等其他版本伪装插件，请先关闭或卸载，避免互相冲突。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>版本伪装（仅 App Store 生效）</string>
+			<key>key</key>
+			<string>StoreSpoofEnabled</string>
+			<key>defaults</key>
+			<string>com.qwenwork.aodwake</string>
+			<key>default</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>伪装版本</string>
+			<key>key</key>
+			<string>StoreSpoofVersion</string>
+			<key>defaults</key>
+			<string>com.qwenwork.aodwake</string>
+			<key>default</key>
+			<string>18.0</string>
+			<key>validValues</key>
+			<array>
+				<string>16.7</string>
+				<string>17.5</string>
+				<string>18.0</string>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>16.7</string>
+				<string>17.5</string>
+				<string>18.0（默认）</string>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>一键修复 App Store（清缓存 + 重启服务）</string>
+			<key>action</key>
+			<string>aw_repairStore</string>
 		</dict>
 		<dict>
 			<key>cell</key>

@@ -45,6 +45,29 @@
     });
 }
 
+/// 「一键修复 App Store」：清理 App Store / appstored 等缓存并重启相关服务（不清理账号偏好）
+- (void)aw_repairStore {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSArray *caches = @[
+        @"/var/mobile/Library/Caches/com.apple.AppStore",
+        @"/var/mobile/Library/Caches/com.apple.appstoreagent",
+        @"/var/mobile/Library/Caches/com.apple.appstored",
+        @"/var/mobile/Library/Caches/com.apple.itunesstored",
+        @"/var/mobile/Library/Caches/com.apple.storebookkeeper",
+        @"/var/mobile/Library/Caches/com.apple.storeassetd",
+        @"/var/mobile/Library/Caches/com.apple.storekitagent",
+    ];
+    for (NSString *p in caches) {
+        if ([fm fileExistsAtPath:p]) {
+            [fm removeItemAtPath:p error:NULL];
+        }
+    }
+    NSArray *procs = @[ @"AppStore", @"appstored", @"itunesstored", @"storeassetd", @"appstoreagent" ];
+    for (NSString *name in procs) {
+        [self aw_killProcess:[name UTF8String]];
+    }
+}
+
 /// 「注销 SpringBoard」
 - (void)aw_respring {
     [self aw_killProcess:"SpringBoard"];

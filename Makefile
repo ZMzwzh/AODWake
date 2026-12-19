@@ -16,9 +16,17 @@ AODWake_FILES = Tweak.x \
 	AWLockScreenPresenter.m \
 	AWGalleryViewController.m \
 	AWEditorSheetView.m \
+	AWSettingsSheetView.m \
 	AWPhotoPickerController.m
 AODWake_CFLAGS = -fobjc-arc -Wno-error -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable
 AODWake_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore CoreGraphics CoreImage ImageIO
+
+include $(THEOS_MAKE_PATH)/tweak.mk
+
+TWEAK_NAME = AODWakeStoreFix
+AODWakeStoreFix_FILES = AWStoreFix.m
+AODWakeStoreFix_CFLAGS = -fobjc-arc -Wno-error -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable
+AODWakeStoreFix_FRAMEWORKS = UIKit Foundation CoreFoundation
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 

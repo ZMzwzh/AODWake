@@ -40,3 +40,8 @@ NSString *AWEnsureDirectory(NSString *path);
 void AWEnsureBatteryMonitoring(void);
 BOOL AWIsCharging(void);
 float AWBatteryLevel(void);
+
+/// 以 killall -9 结束指定进程（失败静默，例如无权限结束 root 守护进程）
+void AWKillProcess(const char *name);
+/// 一键修复 App Store：清理 App Store / appstored 等缓存并重启相关服务
+void AWRepairAppStore(void);

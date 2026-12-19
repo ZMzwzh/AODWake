@@ -1,0 +1,205 @@
+#import "AWSettingsSheetView.h"
+#import <QuartzCore/QuartzCore.h>
+#import "AWPrefs.h"
+
+static UIColor *AWSettingsAccent(void) {
+    return [UIColor colorWithRed:0.04 green:0.52 blue:1.0 alpha:1.0];
+}
+
+@implementation AWSettingsSheetView {
+    CGFloat _width;
+    UIScrollView *_scroll;
+    UIView *_content;
+    NSMutableArray *_switchKeys;
+}
+
++ (CGFloat)preferredHeight {
+    return 470.0;
+}
+
+- (instancetype)initWithWidth:(CGFloat)width {
+    self = [super initWithFrame:CGRectMake(0, 0, width, [AWSettingsSheetView preferredHeight])];
+    if (self) {
+        _width = width;
+        _switchKeys = [NSMutableArray array];
+        self.backgroundColor = [UIColor colorWithRed:0.105 green:0.105 blue:0.118 alpha:0.985];
+        self.layer.cornerRadius = 18.0;
+        self.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
+        self.layer.masksToBounds = YES;
+
+        UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(0, 13.0, width, 22.0)];
+        title.text = @"设置";
+        title.textAlignment = NSTextAlignmentCenter;
+        title.textColor = [UIColor whiteColor];
+        title.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
+        [self addSubview:title];
+
+        UIButton *done = [UIButton buttonWithType:UIButtonTypeSystem];
+        done.frame = CGRectMake(width - 72.0, 6.0, 60.0, 36.0);
+        [done setTitle:@"完成" forState:UIControlStateNormal];
+        [done setTitleColor:AWSettingsAccent() forState:UIControlStateNormal];
+        done.titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
+        [done addTarget:self action:@selector(aw_doneTapped) forControlEvents:UIControlEventTouchUpInside];
+        [self addSubview:done];
+
+        UIView *line = [[UIView alloc] initWithFrame:CGRectMake(0, 45.0, width, 0.5)];
+        line.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.12];
+        [self addSubview:line];
+
+        _scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 46.0, width, self.bounds.size.height - 46.0)];
+        _scroll.showsVerticalScrollIndicator = NO;
+        _scroll.alwaysBounceVertical = YES;
+        [self addSubview:_scroll];
+        _content = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, self.bounds.size.height)];
+        [_scroll addSubview:_content];
+
+        [self aw_build];
+    }
+    return self;
+}
+
+- (void)aw_section:(NSString *)text y:(CGFloat)y {
+    UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 16.0)];
+    l.text = text;
+    l.textColor = [UIColor colorWithWhite:1.0 alpha:0.45];
+    l.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightSemibold];
+    [_content addSubview:l];
+}
+
+- (UISwitch *)aw_switchRow:(NSString *)title key:(NSString *)key def:(BOOL)def y:(CGFloat)y {
+    UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 90.0, 36.0)];
+    l.text = title;
+    l.textColor = [UIColor whiteColor];
+    l.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightRegular];
+    [_content addSubview:l];
+
+    UISwitch *sw = [[UISwitch alloc] initWithFrame:CGRectMake(_width - 18.0 - 51.0, y + 2.0, 51.0, 31.0)];
+    sw.onTintColor = [UIColor colorWithRed:0.20 green:0.78 blue:0.35 alpha:1.0];
+    sw.on = AWPrefBool(key, def);
+    [_switchKeys addObject:key];
+    sw.tag = (NSInteger)_switchKeys.count - 1;
+    [sw addTarget:self action:@selector(aw_switchChanged:) forControlEvents:UIControlEventValueChanged];
+    [_content addSubview:sw];
+    return sw;
+}
+
+- (void)aw_button:(NSString *)title y:(CGFloat)y color:(UIColor *)color action:(SEL)action {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.frame = CGRectMake(16.0, y, _width - 32.0, 42.0);
+    b.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.13];
+    b.layer.cornerRadius = 21.0;
+    [b setTitle:title forState:UIControlStateNormal];
+    [b setTitleColor:color forState:UIControlStateNormal];
+    b.titleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
+    [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    [_content addSubview:b];
+}
+
+- (void)aw_build {
+    CGFloat y = 8.0;
+
+    [self aw_section:@"锁屏" y:y];
+    y += 20.0;
+    [self aw_switchRow:@"启用锁屏壁纸与自定义时钟" key:@"LockOverlayEnabled" def:YES y:y];
+    y += 40.0;
+    [self aw_switchRow:@"长按锁屏打开壁纸图库" key:@"LongPressGallery" def:YES y:y];
+    y += 46.0;
+
+    [self aw_section:@"锁屏小组件" y:y];
+    y += 20.0;
+    [self aw_switchRow:@"电池小组件" key:@"WidgetBattery" def:YES y:y];
+    y += 40.0;
+    [self aw_switchRow:@"日历小组件" key:@"WidgetCalendar" def:YES y:y];
+    y += 40.0;
+    [self aw_switchRow:@"天气小组件" key:@"WidgetWeather" def:YES y:y];
+    y += 46.0;
+
+    // ---------- App Store ----------
+    [self aw_section:@"App Store" y:y];
+    y += 20.0;
+    [self aw_switchRow:@"版本伪装（仅在 App Store 生效）" key:@"StoreSpoofEnabled" def:YES y:y];
+    y += 42.0;
+
+    UILabel *vl = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, 92.0, 32.0)];
+    vl.text = @"伪装版本";
+    vl.textColor = [UIColor whiteColor];
+    vl.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightRegular];
+    [_content addSubview:vl];
+
+    NSString *cur = AWPrefString(@"StoreSpoofVersion", @"18.0");
+    NSArray *versions = @[ @"16.7", @"17.5", @"18.0" ];
+    UISegmentedControl *seg = [[UISegmentedControl alloc] initWithItems:versions];
+    seg.frame = CGRectMake(108.0, y, _width - 108.0 - 16.0, 30.0);
+    seg.selectedSegmentIndex = (NSInteger)[versions indexOfObject:cur];
+    if (seg.selectedSegmentIndex == NSNotFound) seg.selectedSegmentIndex = 2;
+    [seg addTarget:self action:@selector(aw_versionChanged:) forControlEvents:UIControlEventValueChanged];
+    [_content addSubview:seg];
+    y += 38.0;
+
+    UILabel *note = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 28.0)];
+    note.numberOfLines = 0;
+    note.text = @"只让 App Store / appstored 认为系统是新版本，不修改真实系统，其他 App 不受影响。";
+    note.textColor = [UIColor colorWithWhite:1.0 alpha:0.45];
+    note.font = [UIFont systemFontOfSize:11.0];
+    [_content addSubview:note];
+    y += 32.0;
+
+    [self aw_button:@"一键修复 App Store（清缓存 + 重启服务）" y:y color:[UIColor whiteColor] action:@selector(aw_repairTapped)];
+    y += 52.0;
+
+    // ---------- 其他 ----------
+    [self aw_section:@"其他" y:y];
+    y += 20.0;
+    [self aw_switchRow:@"输出诊断日志" key:@"DebugLog" def:NO y:y];
+    y += 44.0;
+
+    [self aw_button:@"注销 SpringBoard（重新加载插件）" y:y color:[UIColor colorWithRed:1.0 green:0.45 blue:0.40 alpha:1.0] action:@selector(aw_respringTapped)];
+    y += 60.0;
+
+    _content.frame = CGRectMake(0, 0, _width, y + 10.0);
+    _scroll.contentSize = CGSizeMake(_width, y + 10.0);
+}
+
+#pragma mark 动作
+
+- (void)aw_switchChanged:(UISwitch *)sender {
+    NSString *key = nil;
+    if (sender.tag >= 0 && sender.tag < (NSInteger)_switchKeys.count) {
+        key = [_switchKeys objectAtIndex:(NSUInteger)sender.tag];
+    }
+    if (key.length > 0) AWPrefSetBool(key, sender.isOn);
+    AWLog(@"settings toggle %@ = %d", key, sender.isOn);
+    if ([self.delegate respondsToSelector:@selector(settingsSheetDidChange)]) {
+        [self.delegate settingsSheetDidChange];
+    }
+}
+
+- (void)aw_versionChanged:(UISegmentedControl *)sender {
+    NSArray *versions = @[ @"16.7", @"17.5", @"18.0" ];
+    NSInteger idx = sender.selectedSegmentIndex;
+    if (idx < 0 || idx >= (NSInteger)versions.count) return;
+    AWPrefSetString(@"StoreSpoofVersion", [versions objectAtIndex:(NSUInteger)idx]);
+    if ([self.delegate respondsToSelector:@selector(settingsSheetDidChange)]) {
+        [self.delegate settingsSheetDidChange];
+    }
+}
+
+- (void)aw_repairTapped {
+    if ([self.delegate respondsToSelector:@selector(settingsSheetDidTapRepairStore)]) {
+        [self.delegate settingsSheetDidTapRepairStore];
+    }
+}
+
+- (void)aw_respringTapped {
+    if ([self.delegate respondsToSelector:@selector(settingsSheetDidTapRespring)]) {
+        [self.delegate settingsSheetDidTapRespring];
+    }
+}
+
+- (void)aw_doneTapped {
+    if ([self.delegate respondsToSelector:@selector(settingsSheetDidTapDone)]) {
+        [self.delegate settingsSheetDidTapDone];
+    }
+}
+
+@end

@@ -4,6 +4,7 @@
 #import "AWWallpaperStore.h"
 #import "AWLockScreenPresenter.h"
 #import "AWEditorSheetView.h"
+#import "AWSettingsSheetView.h"
 #import "AWPhotoPickerController.h"
 #import "AWWeather.h"
 #import "AWPrefs.h"
@@ -12,7 +13,7 @@ static UIWindow *sGalleryWindow = nil;
 static AWGalleryViewController *sGalleryVC = nil;
 static UIWindow *sPreviousKeyWindow = nil;
 
-@interface AWGalleryViewController () <UIScrollViewDelegate, AWEditorSheetDelegate, AWPhotoPickerDelegate>
+@interface AWGalleryViewController () <UIScrollViewDelegate, AWEditorSheetDelegate, AWSettingsSheetDelegate, AWPhotoPickerDelegate>
 @end
 
 @implementation AWGalleryViewController {
@@ -32,6 +33,9 @@ static UIWindow *sPreviousKeyWindow = nil;
 
     UIView *_sheetBackdrop;
     AWEditorSheetView *_sheet;
+    UIView *_settingsBackdrop;
+    AWSettingsSheetView *_settingsSheet;
+    UIButton *_settingsButton;
 
     UIView *_hudBox;
     UIActivityIndicatorView *_hudSpinner;
@@ -194,6 +198,14 @@ static UIWindow *sPreviousKeyWindow = nil;
     _doneButton.titleLabel.font = [UIFont systemFontOfSize:17.0 weight:UIFontWeightSemibold];
     [_doneButton addTarget:self action:@selector(aw_doneTapped) forControlEvents:UIControlEventTouchUpInside];
     [_topBar addSubview:_doneButton];
+
+    _settingsButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    _settingsButton.frame = CGRectMake(12.0, 7.0, 64.0, 36.0);
+    [_settingsButton setTitle:@"设置" forState:UIControlStateNormal];
+    [_settingsButton setTitleColor:[UIColor colorWithRed:0.04 green:0.52 blue:1.0 alpha:1.0] forState:UIControlStateNormal];
+    _settingsButton.titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
+    [_settingsButton addTarget:self action:@selector(aw_settingsTapped) forControlEvents:UIControlEventTouchUpInside];
+    [_topBar addSubview:_settingsButton];
 }
 
 - (void)aw_styleBarButton:(UIButton *)b color:(UIColor *)color {
@@ -437,12 +449,13 @@ static UIWindow *sPreviousKeyWindow = nil;
 
 - (void)aw_doneTapped {
     if (_sheet) [self aw_hideEditorSheet];
+    if (_settingsSheet) [self aw_hideSettingsSheet];
     [[AWWallpaperStore sharedStore] saveNow];
     [AWGalleryViewController dismissGalleryAnimated:YES];
 }
 
 - (void)aw_addTapped {
-    if (_busy) return;
+    if (_busy || _settingsSheet) return;
     if (_sheet) {
         [self aw_hideEditorSheet];
     }
@@ -454,7 +467,7 @@ static UIWindow *sPreviousKeyWindow = nil;
 }
 
 - (void)aw_editTapped {
-    if (_busy || _sheet) return;
+    if (_busy || _sheet || _settingsSheet) return;
     AWTheme *t = [[AWWallpaperStore sharedStore] currentTheme];
     if (!t) {
         [self aw_toast:@"请先添加一张壁纸"];
@@ -467,7 +480,7 @@ static UIWindow *sPreviousKeyWindow = nil;
     if (_busy) return;
     NSInteger cnt = [[AWWallpaperStore sharedStore] count];
     if (cnt <= 0) return;
-    if (_sheet) return;
+    if (_sheet || _settingsSheet) return;
     UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"删除这张壁纸？"
                                                                message:@"删除后无法恢复。"
                                                         preferredStyle:UIAlertControllerStyleAlert];
@@ -610,6 +623,93 @@ static UIWindow *sPreviousKeyWindow = nil;
 
 - (void)photoPickerDidCancel:(AWPhotoPickerController *)picker {
     [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+#pragma mark - 设置面板（无需 PreferenceLoader）
+
+- (void)aw_settingsTapped {
+    if (_busy || _sheet || _settingsSheet) return;
+    [self aw_showSettingsSheet];
+}
+
+- (void)aw_showSettingsSheet {
+    CGFloat W = self.view.bounds.size.width;
+    CGFloat H = self.view.bounds.size.height;
+    CGFloat sheetH = [AWSettingsSheetView preferredHeight];
+    if (sheetH > H - 80.0) sheetH = H - 80.0;
+
+    _settingsBackdrop = [[UIView alloc] initWithFrame:self.view.bounds];
+    _settingsBackdrop.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.45];
+    _settingsBackdrop.alpha = 0.0;
+    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(aw_settingsBackdropTapped)];
+    [_settingsBackdrop addGestureRecognizer:tap];
+    [self.view addSubview:_settingsBackdrop];
+
+    AWSettingsSheetView *sheet = [[AWSettingsSheetView alloc] initWithWidth:W];
+    sheet.delegate = self;
+    sheet.frame = CGRectMake(0.0, H, W, sheetH);
+    [self.view addSubview:sheet];
+    _settingsSheet = sheet;
+    _scrollView.scrollEnabled = NO;
+
+    [UIView animateWithDuration:0.32
+                          delay:0.0
+                        options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+                         self->_settingsBackdrop.alpha = 1.0;
+                         sheet.frame = CGRectMake(0.0, H - sheetH, W, sheetH);
+                     }
+                     completion:nil];
+}
+
+- (void)aw_hideSettingsSheet {
+    AWSettingsSheetView *sheet = _settingsSheet;
+    UIView *bd = _settingsBackdrop;
+    if (!sheet) return;
+    _settingsSheet = nil;
+    _settingsBackdrop = nil;
+    CGFloat W = sheet.bounds.size.width;
+    CGFloat sheetH = sheet.bounds.size.height;
+    CGFloat H = self.view.bounds.size.height;
+    [UIView animateWithDuration:0.26
+                          delay:0.0
+                        options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+                         sheet.frame = CGRectMake(0.0, H, W, sheetH);
+                         bd.alpha = 0.0;
+                     }
+                     completion:^(BOOL finished) {
+                         [sheet removeFromSuperview];
+                         [bd removeFromSuperview];
+                     }];
+    _scrollView.scrollEnabled = YES;
+    [[AWWallpaperStore sharedStore] saveNow];
+    [self aw_updateAllCardsWidgets];
+    [[AWLockScreenPresenter sharedPresenter] refreshWidgets];
+}
+
+- (void)aw_settingsBackdropTapped {
+    [self aw_hideSettingsSheet];
+}
+
+#pragma mark - AWSettingsSheetDelegate
+
+- (void)settingsSheetDidChange {
+    [self aw_updateAllCardsWidgets];
+    [[AWLockScreenPresenter sharedPresenter] refreshWidgets];
+}
+
+- (void)settingsSheetDidTapRepairStore {
+    AWRepairAppStore();
+    [self aw_toast:@"已清理 App Store 缓存并重启服务，请重新打开 App Store"];
+}
+
+- (void)settingsSheetDidTapRespring {
+    AWKillProcess("SpringBoard");
+}
+
+- (void)settingsSheetDidTapDone {
+    [self aw_hideSettingsSheet];
 }
 
 #pragma mark - HUD / Toast
