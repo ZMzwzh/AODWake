@@ -274,7 +274,7 @@ static float AWBatteryLevel(void) {
 #pragma mark - 管理器
 
 @interface AODWakeManager ()
-@property (nonatomic, assign) BOOL insideHijackedCall;
+@property (nonatomic, assign) BOOL hijackedCallInProgress;
 @property (nonatomic, assign) BOOL suppressHijack;
 @property (nonatomic, assign) BOOL aodActive;
 @property (nonatomic, assign) float ambientAtEntry;
@@ -412,11 +412,11 @@ static float AWBatteryLevel(void) {
 #pragma mark 供 Hook 调用
 
 - (BOOL)isInsideHijackedCall {
-    return self.insideHijackedCall;
+    return self.hijackedCallInProgress;
 }
 
 - (void)setInsideHijackedCall:(BOOL)inside {
-    self.insideHijackedCall = inside;
+    self.hijackedCallInProgress = inside;
 }
 
 - (float)adjustedBacklightFactorForRequestedFactor:(float)factor {
