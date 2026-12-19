@@ -100,6 +100,50 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>界面与性能</string>
+			<key>footerText</key>
+			<string>iPad 风格大 Dock：底部 Dock 改为更大的圆角毛玻璃（iPhone 主屏不支持横屏，横屏时不会出现 Dock）。微信 iPad 模式：仅伪装微信进程的 iPad 形态，微信对非官方 iPad 登录有风控、可能封号，建议用小号并自担风险，开启后重启微信生效。流畅模式：把 SpringBoard 常规动画缩短到 0.65 倍并降低插件刷新频率。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>iPad 风格大 Dock</string>
+			<key>key</key>
+			<string>DockStyleEnabled</string>
+			<key>defaults</key>
+			<string>com.qwenwork.aodwake</string>
+			<key>default</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>微信 iPad 模式（有风控，建议小号）</string>
+			<key>key</key>
+			<string>WeChatPadMode</string>
+			<key>defaults</key>
+			<string>com.qwenwork.aodwake</string>
+			<key>default</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>流畅模式（降低动画与刷新）</string>
+			<key>key</key>
+			<string>SmoothMode</string>
+			<key>defaults</key>
+			<string>com.qwenwork.aodwake</string>
+			<key>default</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>App Store 修复</string>
 			<key>footerText</key>
 			<string>若 App Store 无法登录或无法下载：① 点下面「一键修复 App Store」（清理 App Store 缓存并重启相关服务）；② 保持「版本伪装」开启、版本选 18.0，可下载要求较高系统版本的 App（只对 App Store / appstored / itunesstored 生效，不修改真实系统，其他 App 不受影响）；③ 仍不行请在 设置 → Apple ID 退出后重新登录或重启手机。注意：若装过 LowerInstall 等其他版本伪装插件，请先关闭或卸载，避免互相冲突。</string>

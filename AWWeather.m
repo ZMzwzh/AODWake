@@ -84,7 +84,8 @@ static NSString *AWWeatherGlyph(NSInteger code) {
     }
     if (_fetching) return;
     NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
-    if (_ts > 0 && now - _ts < 1800.0) return;
+    NSTimeInterval interval = AWPrefBool(@"SmoothMode", NO) ? 7200.0 : 1800.0;
+    if (_ts > 0 && now - _ts < interval) return;
     if (_lastAttempt > 0 && now - _lastAttempt < 120.0) return;
     _lastAttempt = now;
     _fetching = YES;

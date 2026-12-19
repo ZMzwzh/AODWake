@@ -485,6 +485,11 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
         _wasShowing = NO;
         return;
     }
+    // 流畅模式：心跳降到约 0.6s 一次（隔一次 tick 处理一次）
+    if (AWPrefBool(@"SmoothMode", NO) && (_tick % 2) == 1) {
+        _tick++;
+        return;
+    }
 
     if (_needsScan || !_dateView || !_dateView.window) {
         [self aw_maybeScan];

@@ -7,6 +7,7 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = AODWake
 AODWake_FILES = Tweak.x \
+	AWDockStyle.x \
 	AWPrefs.m \
 	AWTheme.m \
 	AWImageUtil.m \
@@ -27,6 +28,13 @@ TWEAK_NAME = AODWakeStoreFix
 AODWakeStoreFix_FILES = AWStoreFix.x
 AODWakeStoreFix_CFLAGS = -fobjc-arc -Wno-error -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable
 AODWakeStoreFix_FRAMEWORKS = UIKit Foundation CoreFoundation
+
+include $(THEOS_MAKE_PATH)/tweak.mk
+
+TWEAK_NAME = AODWakeWeChatPad
+AODWakeWeChatPad_FILES = AWWeChatPad.x AWPrefs.m
+AODWakeWeChatPad_CFLAGS = -fobjc-arc -Wno-error -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable
+AODWakeWeChatPad_FRAMEWORKS = UIKit Foundation CoreFoundation
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 

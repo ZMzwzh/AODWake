@@ -3,6 +3,7 @@
 #import <dispatch/dispatch.h>
 
 #import "AWLockScreenPresenter.h"
+#import "AWPrefs.h"
 
 // 说明：
 // AODWake 4.0 只保留「iOS 16 风格锁屏」：自定义壁纸图库、铺满宽度的粗体大时钟、农历日期行、
@@ -21,6 +22,33 @@
 - (void)didMoveToWindow {
     %orig;
     [[AWLockScreenPresenter sharedPresenter] noteLockScreenLayout];
+}
+
+%end
+
+// 流畅模式：把 SpringBoard 内的常规 UIView 动画时长缩短到 0.65 倍（不碰 App 进程）
+%hook UIView
+
++ (void)animateWithDuration:(NSTimeInterval)duration animations:(void (^)(void))animations {
+    if (AWPrefBool(@"SmoothMode", NO)) duration *= 0.65;
+    %orig(duration, animations);
+}
+
++ (void)animateWithDuration:(NSTimeInterval)duration animations:(void (^)(void))animations completion:(void (^)(BOOL))completion {
+    if (AWPrefBool(@"SmoothMode", NO)) duration *= 0.65;
+    %orig(duration, animations, completion);
+}
+
++ (void)animateWithDuration:(NSTimeInterval)duration
+                      delay:(NSTimeInterval)delay
+                    options:(UIViewAnimationOptions)options
+                 animations:(void (^)(void))animations
+                 completion:(void (^)(BOOL))completion {
+    if (AWPrefBool(@"SmoothMode", NO)) {
+        duration *= 0.65;
+        delay *= 0.65;
+    }
+    %orig(duration, delay, options, animations, completion);
 }
 
 %end

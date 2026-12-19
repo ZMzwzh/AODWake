@@ -14,7 +14,7 @@ static UIColor *AWSettingsAccent(void) {
 }
 
 + (CGFloat)preferredHeight {
-    return 500.0;
+    return 620.0;
 }
 
 - (instancetype)initWithWidth:(CGFloat)width {
@@ -148,6 +148,23 @@ static UIColor *AWSettingsAccent(void) {
     y += 52.0;
     [self aw_button:@"登录修复模式（关闭伪装 + 清缓存，再登录）" y:y color:[UIColor whiteColor] action:@selector(aw_loginFixTapped)];
     y += 56.0;
+
+    // ---------- 界面与性能 ----------
+    [self aw_section:@"界面与性能" y:y];
+    y += 20.0;
+    [self aw_switchRow:@"iPad 风格大 Dock（底部）" key:@"DockStyleEnabled" def:YES y:y];
+    y += 40.0;
+    [self aw_switchRow:@"微信 iPad 模式（有风控，建议小号）" key:@"WeChatPadMode" def:NO y:y];
+    y += 36.0;
+    UILabel *risk = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 30.0)];
+    risk.numberOfLines = 0;
+    risk.text = @"微信对非官方 iPad 登录有风控，可能封号；开启后需重启微信，风险自担。";
+    risk.textColor = [UIColor colorWithRed:1.0 green:0.62 blue:0.32 alpha:0.9];
+    risk.font = [UIFont systemFontOfSize:11.0];
+    [_content addSubview:risk];
+    y += 34.0;
+    [self aw_switchRow:@"流畅模式（降低动画与刷新）" key:@"SmoothMode" def:NO y:y];
+    y += 46.0;
 
     // ---------- 环境检查 ----------
     [self aw_section:@"环境检查" y:y];

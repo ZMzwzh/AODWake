@@ -398,6 +398,7 @@ static UIWindow *sPreviousKeyWindow = nil;
 
 - (void)aw_refreshCardTexts {
     _tick++;
+    if (AWPrefBool(@"SmoothMode", NO) && (_tick % 2) == 1) return;
     NSDate *now = [NSDate date];
     NSString *clock = [_timeFmt stringFromDate:now];
     NSString *shortDate = AWShortDateText(now);
