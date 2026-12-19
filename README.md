@@ -34,8 +34,8 @@ AODWake/
 ├── control                          # deb 元信息（包名 com.qwenwork.aodwake）
 ├── Tweak.x                          # Logos Hook：SBBacklightController 三个入口
 ├── AODWakeManager.h / .m            # 状态机 + AOD 界面（时钟/日期/电量/提示）+ 双击手势
+├── AODWake.plist                    # 注入过滤：仅 SpringBoard（Theos 打包时自动装到 /Library/MobileSubstrate/DynamicLibraries/）
 ├── layout/
-│   ├── Library/MobileSubstrate/DynamicLibraries/AODWake.plist   # 注入过滤：仅 SpringBoard
 │   └── Library/PreferenceLoader/Preferences/AODWake.plist       # 设置面板（纯 plist）
 ├── .gitignore
 └── README.md
