@@ -1,19 +1,22 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
+#import <dispatch/dispatch.h>
 #import <math.h>
 
 #import "AODWakeManager.h"
+#import "AWLockScreenPresenter.h"
 
 // 说明：
-// iPhone 6（LCD 屏）没有 OLED 的「低功耗常显」硬件，所以这里的 AOD 采用「接管熄屏 → 保持极低背光 →
-// 全屏黑色叠加层显示时钟/日期/电量」的方式模拟；屏幕真正熄灭（黑屏）时触控芯片不工作，
-// 因此「双击屏幕唤醒」只在 AOD 常亮画面下有效，按下 Home / 电源键仍走系统原生唤醒。
+// 本插件（AODWake 2.0，已合并 WallX 锁屏壁纸）注入 SpringBoard，包含两条主线：
+//   1) AOD 常亮 + 熄屏拦截：iPhone 6 是 LCD 屏，没有 OLED 的低功耗常显硬件，
+//      所以在系统请求熄屏时把背光替换为极低的环境亮度，并显示黑底时钟（AODWakeManager）。
+//   2) iOS 16 风格锁屏：多壁纸图库、长按切换、字体/颜色/日期自定、小组件、景深（AWLockScreenPresenter）。
 //
 // SpringBoard 的 SBBacklightController 在 iOS 12 上负责背光：
 //   - -_animateBacklightToFactor:duration:source:silently:completion:   背光渐变（熄屏时 factor 为 0）
 //   - -setBacklightFactor:source:                                       直接设置背光系数
 //   - -turnOnScreenFullyWithBacklightSource:                            唤醒并完全点亮屏幕
-// 前两个入口在「请求熄屏且满足 AOD 条件」时被替换为环境亮度系数；第三个入口通知管理器结束 AOD。
+// SBFLockScreenDateView 是锁屏时钟/日期容器，布局变化时通知呈现层重新对齐。
 
 %hook SBBacklightController
 
@@ -65,3 +68,21 @@
 }
 
 %end
+
+%hook SBFLockScreenDateView
+
+- (void)layoutSubviews {
+    %orig;
+    [[AWLockScreenPresenter sharedPresenter] noteLockScreenLayout];
+}
+
+%end
+
+__attribute__((constructor)) static void aodwake_init(void) {
+    @autoreleasepool {
+        // 延迟到主线程启动呈现器（此时 SpringBoard 的 RunLoop 已就绪）
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [[AWLockScreenPresenter sharedPresenter] start];
+        });
+    }
+}

@@ -2,7 +2,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// AODWake 的核心状态机：负责判断何时接管熄屏、显示 AOD 界面、响应双击唤醒。
+/// AODWake 核心状态机：判断何时接管熄屏、显示 AOD 界面、响应双击唤醒。
 /// 只在 SpringBoard 进程内使用，所有界面操作都会切回主线程。
 @interface AODWakeManager : NSObject
 
@@ -21,6 +21,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// 系统调用了「完全点亮屏幕」入口（用户按 Home / 电源键、闹钟或通知点亮等）
 - (void)noteScreenFullyOn;
+
+/// 是否正处于 AOD 常亮界面
+- (BOOL)isAODActive;
+
+/// 屏幕是否处于真正熄灭状态（未进入 AOD，背光为 0）
+- (BOOL)isDisplayAsleep;
 
 @end
 

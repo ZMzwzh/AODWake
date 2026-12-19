@@ -1,9 +1,12 @@
 Package: com.qwenwork.aodwake
-Name: AOD Wake (全天候显示与双击唤醒)
-Version: 1.0.0
+Name: AOD Wake · WallX 锁屏壁纸
+Version: 2.0.0
 Architecture: iphoneos-arm
-Description: 为 iPhone 6 / iOS 12.5.7（rootful 越狱）设计的「全天候显示（AOD）+ 双击唤醒」插件。锁屏熄屏时以极低背光保持黑底时钟/日期/电量显示，双击屏幕恢复点亮；设置中可调 AOD 亮度、仅充电时启用、低电量自动关闭等。
+Description: iOS 16 风格锁屏（多壁纸图库、长按锁屏切换、字体/颜色/日期自定、电池/日历/天气小组件、人像景深近似、切换动画）+ iPhone 6 适用的 AOD 常亮时钟与双击唤醒，已合并 WallX。
 Maintainer: qwenwork
 Author: qwenwork
 Section: Tweaks
 Depends: mobilesubstrate, firmware (>= 12.0)
+Conflicts: com.qwenwork.wallx
+Replaces: com.qwenwork.wallx
+Provides: com.qwenwork.wallx

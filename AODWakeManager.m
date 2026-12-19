@@ -8,8 +8,9 @@
 #import <dispatch/dispatch.h>
 #import <math.h>
 
-// 与 PreferenceLoader plist 中的 defaults 字段保持一致
-static NSString *const kAWDomain = @"com.qwenwork.aodwake";
+#import "AWPrefs.h"
+#import "AWTheme.h"
+#import "AWWallpaperStore.h"
 
 // 系统请求的背光系数不大于该值时，视为「准备熄屏 / 已熄屏」
 static const float kAWBacklightOffThreshold = 0.02f;
@@ -18,58 +19,6 @@ static const float kAWBacklightOffThreshold = 0.02f;
 static const NSTimeInterval kAWEnterGracePeriod = 1.5;
 // 进入 AOD 后，开始用 backlightFactor 对账的宽限时间
 static const NSTimeInterval kAWReconcileGracePeriod = 3.0;
-
-#pragma mark - 偏好读取
-
-static BOOL AWPrefBool(NSString *key, BOOL fallback) {
-    CFPreferencesAppSynchronize((__bridge CFStringRef)kAWDomain);
-    Boolean exists = false;
-    Boolean value = CFPreferencesGetAppBooleanValue((__bridge CFStringRef)key,
-                                                     (__bridge CFStringRef)kAWDomain,
-                                                     &exists);
-    return exists ? (value ? YES : NO) : fallback;
-}
-
-static NSString *AWPrefString(NSString *key, NSString *fallback) {
-    CFPreferencesAppSynchronize((__bridge CFStringRef)kAWDomain);
-    CFPropertyListRef value = CFPreferencesCopyAppValue((__bridge CFStringRef)key,
-                                                         (__bridge CFStringRef)kAWDomain);
-    NSString *result = nil;
-    if (value != NULL) {
-        if (CFGetTypeID(value) == CFStringGetTypeID()) {
-            result = [(__bridge NSString *)value copy];
-        }
-        CFRelease(value);
-    }
-    return (result.length > 0) ? result : fallback;
-}
-
-static BOOL AWPrefDebug(void) {
-    return AWPrefBool(@"DebugLog", NO);
-}
-
-#define AWLog(fmt, ...) \
-    do { if (AWPrefDebug()) { NSLog((@"[AODWake] " fmt), ##__VA_ARGS__); } } while (0)
-
-#pragma mark - 电池
-
-static void AWEnsureBatteryMonitoring(void) {
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        [UIDevice currentDevice].batteryMonitoringEnabled = YES;
-    });
-}
-
-static BOOL AWIsCharging(void) {
-    UIDeviceBatteryState state = [UIDevice currentDevice].batteryState;
-    return (state == UIDeviceBatteryStateCharging || state == UIDeviceBatteryStateFull);
-}
-
-/// 返回 0.0~1.0；未知时返回 -1.0
-static float AWBatteryLevel(void) {
-    float level = [UIDevice currentDevice].batteryLevel;
-    return (level < 0.0f) ? -1.0f : level;
-}
 
 #pragma mark - 电池图标（纯绘制，无需图片资源）
 
@@ -132,8 +81,8 @@ static float AWBatteryLevel(void) {
                                  body.size.height - inset * 2.0);
     UIBezierPath *fillPath = [UIBezierPath bezierPathWithRoundedRect:fillRect cornerRadius:1.5];
     UIColor *fillColor = self.charging
-        ? [UIColor colorWithRed:0.20 green:0.84 blue:0.36 alpha:1.0]
-        : [UIColor colorWithWhite:1.0 alpha:0.86];
+        ? [UIColor colorWithRed:0.20 green:0.84 blue:0.36 alpha:0.9]
+        : [UIColor colorWithWhite:1.0 alpha:0.80];
     [fillColor setFill];
     [fillPath fill];
 }
@@ -163,10 +112,10 @@ static float AWBatteryLevel(void) {
 
         _timeLabel = [[UILabel alloc] initWithFrame:CGRectZero];
         _timeLabel.backgroundColor = [UIColor clearColor];
-        _timeLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.92];
+        _timeLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.90];
         _timeLabel.textAlignment = NSTextAlignmentCenter;
         _timeLabel.adjustsFontSizeToFitWidth = YES;
-        _timeLabel.minimumScaleFactor = 0.5;
+        _timeLabel.minimumScaleFactor = 0.4;
         _timeLabel.baselineAdjustment = UIBaselineAdjustmentAlignCenters;
         UIFont *timeFont = [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:104.0];
         if (timeFont == nil) {
@@ -177,7 +126,7 @@ static float AWBatteryLevel(void) {
 
         _dateLabel = [[UILabel alloc] initWithFrame:CGRectZero];
         _dateLabel.backgroundColor = [UIColor clearColor];
-        _dateLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.60];
+        _dateLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.58];
         _dateLabel.textAlignment = NSTextAlignmentCenter;
         _dateLabel.font = [UIFont systemFontOfSize:17.0 weight:UIFontWeightRegular];
         [self addSubview:_dateLabel];
@@ -189,15 +138,15 @@ static float AWBatteryLevel(void) {
 
         _batteryLabel = [[UILabel alloc] initWithFrame:CGRectZero];
         _batteryLabel.backgroundColor = [UIColor clearColor];
-        _batteryLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.80];
+        _batteryLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.78];
         _batteryLabel.textAlignment = NSTextAlignmentLeft;
-        _batteryLabel.font = [UIFont monospacedDigitSystemFontOfSize:16.0 weight:UIFontWeightRegular];
+        _batteryLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightRegular];
         [self addSubview:_batteryLabel];
 
         _hintLabel = [[UILabel alloc] initWithFrame:CGRectZero];
         _hintLabel.backgroundColor = [UIColor clearColor];
         _hintLabel.text = @"双击屏幕唤醒";
-        _hintLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.32];
+        _hintLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.34];
         _hintLabel.textAlignment = NSTextAlignmentCenter;
         _hintLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular];
         [self addSubview:_hintLabel];
@@ -221,11 +170,12 @@ static float AWBatteryLevel(void) {
 
     // 时间：屏幕偏上方约 30% 处，居中
     CGFloat clockCenterY = height * 0.30;
-    CGFloat timeHeight = 132.0;
-    self.timeLabel.frame = CGRectMake(16.0, clockCenterY - timeHeight * 0.5, width - 32.0, timeHeight);
+    UIFont *tf = self.timeLabel.font ?: [UIFont systemFontOfSize:104.0];
+    CGFloat timeHeight = MAX(120.0, ceil(tf.lineHeight) + 8.0);
+    self.timeLabel.frame = CGRectMake(12.0, clockCenterY - timeHeight * 0.5, width - 24.0, timeHeight);
 
     // 日期：时间正下方
-    self.dateLabel.frame = CGRectMake(16.0, clockCenterY + 64.0, width - 32.0, 24.0);
+    self.dateLabel.frame = CGRectMake(16.0, clockCenterY + timeHeight * 0.5 - 6.0, width - 32.0, 24.0);
 
     // 电量：图标 + 百分比，底部居中
     CGFloat groupY = height - 92.0;
@@ -274,9 +224,10 @@ static float AWBatteryLevel(void) {
 #pragma mark - 管理器
 
 @interface AODWakeManager ()
-@property (nonatomic, assign) BOOL hijackedCallInProgress;
+@property (nonatomic, assign) BOOL insideHijackedCall;
 @property (nonatomic, assign) BOOL suppressHijack;
 @property (nonatomic, assign) BOOL aodActive;
+@property (nonatomic, assign) BOOL displayAsleep;
 @property (nonatomic, assign) float ambientAtEntry;
 @property (nonatomic, assign) NSTimeInterval enteredAt;
 @property (nonatomic, assign) float lastUserBrightness;
@@ -287,6 +238,7 @@ static float AWBatteryLevel(void) {
 @property (nonatomic, copy, nullable) NSString *lastTimeText;
 @property (nonatomic, copy, nullable) NSString *lastDateText;
 @property (nonatomic, assign) NSInteger tickCount;
+@property (nonatomic, assign) NSInteger burnPhase;
 @property (nonatomic, assign) NSInteger lastBatteryPercent;
 @property (nonatomic, assign) BOOL lastCharging;
 @end
@@ -307,24 +259,21 @@ static float AWBatteryLevel(void) {
     if (self) {
         _lastUserBrightness = 0.5f;
         _lastBatteryPercent = -999;
+        _burnPhase = -1;
 
         _timeFormatter = [[NSDateFormatter alloc] init];
         _timeFormatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
-        NSLocale *currentLocale = [NSLocale currentLocale];
-        NSString *hourTemplate = [NSDateFormatter dateFormatFromTemplate:@"j" options:0 locale:currentLocale] ?: @"";
-        BOOL uses24Hour = ([hourTemplate rangeOfString:@"H"].location != NSNotFound) ||
-                          ([hourTemplate rangeOfString:@"k"].location != NSNotFound);
-        _timeFormatter.dateFormat = uses24Hour ? @"HH:mm" : @"h:mm";
+        _timeFormatter.dateFormat = AWTimeFormatString();
 
         _dateFormatter = [[NSDateFormatter alloc] init];
-        _dateFormatter.locale = currentLocale;
+        _dateFormatter.locale = [NSLocale currentLocale];
         NSString *language = [[NSLocale preferredLanguages].firstObject ?: @"" lowercaseString];
         if ([language hasPrefix:@"zh"]) {
             _dateFormatter.dateFormat = @"M月d日 EEEE";
         } else {
             NSString *dateTemplate = [NSDateFormatter dateFormatFromTemplate:@"MMM d EEE"
                                                                       options:0
-                                                                       locale:currentLocale];
+                                                                       locale:[NSLocale currentLocale]];
             _dateFormatter.dateFormat = (dateTemplate.length > 0) ? dateTemplate : @"MMM d EEE";
         }
     }
@@ -412,25 +361,38 @@ static float AWBatteryLevel(void) {
 #pragma mark 供 Hook 调用
 
 - (BOOL)isInsideHijackedCall {
-    return self.hijackedCallInProgress;
+    return self.insideHijackedCall;
 }
 
 - (void)setInsideHijackedCall:(BOOL)inside {
-    self.hijackedCallInProgress = inside;
+    self.insideHijackedCall = inside;
+}
+
+- (BOOL)isAODActive {
+    return self.aodActive;
+}
+
+- (BOOL)isDisplayAsleep {
+    return self.displayAsleep;
 }
 
 - (float)adjustedBacklightFactorForRequestedFactor:(float)factor {
     if (factor <= kAWBacklightOffThreshold) {
         if (!self.suppressHijack && [self aw_allowedNow]) {
             float ambient = [self aw_ambientBacklightFactor];
+            self.displayAsleep = NO;
             AWLog(@"intercept backlight-off request (%.3f) -> ambient %.3f", factor, ambient);
             [self aw_scheduleEnterAOD];
             return ambient;
+        }
+        if (factor <= 0.001f) {
+            self.displayAsleep = YES;
         }
         return factor;
     }
 
     // 非熄屏请求：记录用户正常亮度（供后备唤醒使用）
+    self.displayAsleep = NO;
     if (factor > 0.12f) {
         self.lastUserBrightness = MIN(MAX(factor, 0.05f), 1.0f);
     }
@@ -439,6 +401,7 @@ static float AWBatteryLevel(void) {
 }
 
 - (void)noteScreenFullyOn {
+    self.displayAsleep = NO;
     if (!self.aodActive) {
         return;
     }
@@ -478,12 +441,15 @@ static float AWBatteryLevel(void) {
     self.ambientAtEntry = [self aw_ambientBacklightFactor];
     self.enteredAt = [NSDate timeIntervalSinceReferenceDate];
     self.tickCount = 0;
+    self.burnPhase = -1;
     self.lastBatteryPercent = -999;
 
     [self aw_buildOverlayIfNeeded];
     [self aw_applyVisibilityPrefs];
+    [self aw_applyThemeToOverlay];
     [self aw_refreshClockForce:YES];
     [self aw_refreshBatteryForce:YES];
+    [self aw_updateBurnInShift];
     self.overlayWindow.hidden = NO;
     [self aw_startTimer];
 
@@ -514,6 +480,7 @@ static float AWBatteryLevel(void) {
 
 - (void)aw_forceBacklightOff {
     self.suppressHijack = YES;
+    self.displayAsleep = YES;
     id controller = [self aw_backlightController];
     SEL sel = NSSelectorFromString(@"setBacklightFactor:source:");
     if (controller != nil && [controller respondsToSelector:sel]) {
@@ -563,6 +530,7 @@ static float AWBatteryLevel(void) {
         return;
     }
     self.aodActive = NO;
+    self.displayAsleep = NO;
     [self aw_stopTimer];
     self.overlayWindow.hidden = YES;
     self.suppressHijack = YES;
@@ -637,14 +605,69 @@ static float AWBatteryLevel(void) {
     return (AODOverlayView *)self.overlayWindow.rootViewController.view;
 }
 
+/// AOD 时钟沿用当前壁纸的字体与颜色（变暗显示），没有壁纸时使用默认超细体
+- (void)aw_applyThemeToOverlay {
+    AODOverlayView *view = [self aw_overlayView];
+    if (view == nil) {
+        return;
+    }
+    AWTheme *theme = [[AWWallpaperStore sharedStore] currentTheme];
+    CGFloat scale = view.bounds.size.width / 375.0;
+    if (scale < 0.2) scale = 1.0;
+    UIFont *font = nil;
+    UIColor *color = nil;
+    if (theme) {
+        font = [theme clockFontForScale:scale * 0.86];
+        if (font.pointSize < 60.0) font = [font fontWithSize:60.0];
+        color = [theme.color colorWithAlphaComponent:0.86];
+    }
+    if (!font) {
+        font = [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:104.0];
+        if (!font) font = [UIFont systemFontOfSize:104.0 weight:UIFontWeightUltraLight];
+    }
+    if (!color) {
+        color = [UIColor colorWithWhite:1.0 alpha:0.90];
+    }
+    view.timeLabel.font = font;
+    view.timeLabel.textColor = color;
+    view.dateLabel.textColor = [color colorWithAlphaComponent:0.62];
+    view.batteryLabel.textColor = [color colorWithAlphaComponent:0.78];
+    [view setNeedsLayout];
+}
+
+/// 防烧屏：AOD 每 60 秒把时钟/日期/电量整体平移几像素（8 个位置循环）
+- (void)aw_updateBurnInShift {
+    AODOverlayView *view = [self aw_overlayView];
+    if (view == nil) {
+        return;
+    }
+    NSInteger phase = 0;
+    if (AWPrefBool(@"BurnInShift", YES)) {
+        phase = (self.tickCount / 120) % 8;   // tick = 0.5s
+    }
+    if (phase == self.burnPhase) {
+        return;
+    }
+    self.burnPhase = phase;
+    static const CGFloat pts[8][2] = {
+        { 0.0,  0.0 }, { 3.0,  2.0 }, { 4.0, -1.0 }, { 2.0, -3.0 },
+        { -1.0, -4.0 }, { -3.0, -2.0 }, { -4.0,  1.0 }, { -2.0,  3.0 },
+    };
+    CGAffineTransform t = CGAffineTransformMakeTranslation(pts[phase][0], pts[phase][1]);
+    view.timeLabel.transform = t;
+    view.dateLabel.transform = t;
+    view.batteryLabel.transform = t;
+    view.batteryView.transform = t;
+}
+
 - (void)aw_applyVisibilityPrefs {
     AODOverlayView *view = [self aw_overlayView];
     if (view == nil) {
         return;
     }
     [view applyShowDate:AWPrefBool(@"ShowDate", YES)
-             showBattery:AWPrefBool(@"ShowBattery", YES)
-                showHint:AWPrefBool(@"ShowHint", YES)];
+            showBattery:AWPrefBool(@"ShowBattery", YES)
+               showHint:AWPrefBool(@"ShowHint", YES)];
 }
 
 - (void)aw_refreshClockForce:(BOOL)force {
@@ -713,6 +736,7 @@ static float AWBatteryLevel(void) {
     }
 
     [self aw_refreshClockForce:NO];
+    [self aw_updateBurnInShift];
 
     // 对账：如果系统通过未 Hook 到的路径把背光调高了，说明屏幕已被点亮，退出 AOD
     NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
@@ -729,6 +753,7 @@ static float AWBatteryLevel(void) {
     if (self.tickCount % 20 == 0) {   // 约每 10 秒
         [self aw_refreshBatteryForce:NO];
         [self aw_applyVisibilityPrefs];
+        [self aw_applyThemeToOverlay];
         if (![self aw_allowedNow]) {
             [self aw_exitAODAndSleep];
         }

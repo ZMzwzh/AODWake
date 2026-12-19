@@ -1,0 +1,512 @@
+#import "AWLockScreenPresenter.h"
+#import "AODWakeManager.h"
+#import "AWWallpaperStore.h"
+#import "AWWeather.h"
+#import "AWLockContentView.h"
+#import "AWGalleryViewController.h"
+#import "AWPrefs.h"
+
+#pragma mark - 轻量视图工具
+
+static NSString *AWClassName(id obj) {
+    if (!obj) return @"";
+    Class c = object_getClass(obj);
+    const char *n = c ? class_getName(c) : NULL;
+    return n ? [NSString stringWithUTF8String:n] : @"";
+}
+
+static void AWCollectViews(UIView *v, NSMutableArray *out, int depth) {
+    if (!v || depth > 60) return;
+    [out addObject:v];
+    NSArray *subs = v.subviews;
+    NSUInteger n = subs.count;
+    for (NSUInteger i = 0; i < n; i++) {
+        AWCollectViews([subs objectAtIndex:i], out, depth + 1);
+    }
+}
+
+static BOOL AWViewIsVisible(UIView *v) {
+    if (!v) return NO;
+    UIWindow *w = v.window;
+    if (!w) return NO;
+    UIView *cur = v;
+    for (int i = 0; i < 40 && cur; i++) {
+        if (cur.hidden) return NO;
+        if (cur.alpha < 0.02) return NO;
+        if (cur == w) break;
+        cur = cur.superview;
+    }
+    CGRect wr = w.bounds;
+    CGRect r = [v convertRect:v.bounds toView:w];
+    if (r.size.width <= 0.5 || r.size.height <= 0.5) return NO;
+    if (r.origin.x + r.size.width <= wr.origin.x) return NO;
+    if (r.origin.y + r.size.height <= wr.origin.y) return NO;
+    if (r.origin.x >= wr.origin.x + wr.size.width) return NO;
+    if (r.origin.y >= wr.origin.y + wr.size.height) return NO;
+    return YES;
+}
+
+static UIView *AWHostViewFor(UIView *v) {
+    UIView *cur = v;
+    for (int i = 0; i < 40; i++) {
+        UIView *sup = cur.superview;
+        if (!sup) break;
+        if ([sup isKindOfClass:[UIWindow class]]) break;
+        cur = sup;
+    }
+    return cur;
+}
+
+static BOOL AWLooksLikeTime(NSString *s) {
+    if (![s isKindOfClass:[NSString class]]) return NO;
+    NSUInteger len = s.length;
+    if (len < 3 || len > 12) return NO;
+    const char *c = [s UTF8String];
+    if (!c) return NO;
+    int digits = 0, colons = 0, other = 0;
+    for (NSUInteger i = 0; i < len; i++) {
+        char ch = c[i];
+        if (ch >= '0' && ch <= '9') digits++;
+        else if (ch == ':') colons++;
+        else if (ch == ' ') { }
+        else other++;
+    }
+    return (colons == 1 || colons == 2) && digits >= 3 && other == 0;
+}
+
+#pragma mark - 呈现器
+
+@implementation AWLockScreenPresenter {
+    NSTimer *_timer;
+    __weak UIView *_dateView;
+    __weak UIView *_timeView;
+    __weak UIView *_dateSysLabel;
+    __weak UIView *_host;
+    AWLockContentView *_content;
+    UILongPressGestureRecognizer *_longPress;
+
+    BOOL _started;
+    BOOL _showing;
+    BOOL _needsScan;
+    NSInteger _tick;
+    NSInteger _appliedRevision;
+    NSString *_lastClock;
+    NSString *_lastDateText;
+    NSString *_weatherText;
+    NSInteger _lastBatteryPercent;
+    BOOL _lastCharging;
+    NSTimeInterval _lastScanTime;
+    NSDateFormatter *_timeFmt;
+}
+
++ (instancetype)sharedPresenter {
+    static AWLockScreenPresenter *p = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ p = [[self alloc] init]; });
+    return p;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _appliedRevision = -1;
+        _lastBatteryPercent = -999;
+    }
+    return self;
+}
+
+#pragma mark 启动
+
+- (void)start {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self start]; });
+        return;
+    }
+    if (_started) return;
+    _started = YES;
+
+    _timeFmt = [[NSDateFormatter alloc] init];
+    _timeFmt.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    _timeFmt.dateFormat = AWTimeFormatString();
+
+    // 0.5s 轻量心跳：仅在锁屏可见时做少量状态比较
+    NSTimer *t = [NSTimer timerWithTimeInterval:0.5 target:self selector:@selector(aw_tick) userInfo:nil repeats:YES];
+    _timer = t;
+    [[NSRunLoop mainRunLoop] addTimer:t forMode:NSRunLoopCommonModes];
+
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(aw_weatherUpdated:)
+                                                 name:AWWeatherDidUpdateNotification
+                                               object:nil];
+    AWLog(@"presenter started");
+}
+
+- (void)noteLockScreenLayout {
+    _needsScan = YES;
+}
+
+- (BOOL)isOverlayShowing {
+    return _showing && _content != nil && !_content.hidden;
+}
+
+- (void)aw_weatherUpdated:(NSNotification *)note {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self aw_weatherUpdated:note]; });
+        return;
+    }
+    [self aw_updateWeather:NO];
+}
+
+#pragma mark 扫描系统时钟/日期标签
+
+- (void)aw_maybeScan {
+    NSTimeInterval now = [[NSDate date] timeIntervalSinceReferenceDate];
+    if (!_needsScan && (now - _lastScanTime) < 1.5) return;
+    _lastScanTime = now;
+    _needsScan = NO;
+
+    _dateView = nil;
+    _timeView = nil;
+    _dateSysLabel = nil;
+
+    NSMutableArray *all = [NSMutableArray arrayWithCapacity:256];
+    NSArray *wins = [[UIApplication sharedApplication] windows];
+    NSUInteger wn = wins.count;
+    for (NSUInteger i = 0; i < wn; i++) {
+        id w = [wins objectAtIndex:i];
+        if ([w isKindOfClass:[UIView class]]) AWCollectViews(w, all, 0);
+    }
+
+    UIView *dv = nil;
+    NSUInteger total = all.count;
+    for (NSUInteger i = 0; i < total; i++) {
+        UIView *v = [all objectAtIndex:i];
+        if ([AWClassName(v) isEqualToString:@"SBFLockScreenDateView"]) {
+            dv = v;
+            if (AWViewIsVisible(v)) break;
+        }
+    }
+    if (!dv) return;
+    _dateView = dv;
+
+    NSMutableArray *subs = [NSMutableArray arrayWithCapacity:32];
+    AWCollectViews(dv, subs, 0);
+    UIView *timeCand = nil;
+    UIView *dateCand = nil;
+
+    SEL strengthSel = NSSelectorFromString(@"strength");
+    SEL stringSel = NSSelectorFromString(@"string");
+
+    // 第一轮：按系统 legibility strength（时钟 0.25 / 日期 0.35）
+    for (NSUInteger i = 0; i < subs.count; i++) {
+        UIView *v = [subs objectAtIndex:i];
+        if (![v respondsToSelector:strengthSel] || ![v respondsToSelector:stringSel]) continue;
+        CGFloat st = ((CGFloat (*)(id, SEL))objc_msgSend)(v, strengthSel);
+        if (fabs(st - 0.25) < 0.02) {
+            if (!timeCand) timeCand = v;
+        } else if (fabs(st - 0.35) < 0.02) {
+            if (!dateCand) dateCand = v;
+        }
+    }
+    // 第二轮：按文本内容兜底
+    if (!timeCand || !dateCand) {
+        for (NSUInteger i = 0; i < subs.count; i++) {
+            UIView *v = [subs objectAtIndex:i];
+            if (v == timeCand || v == dateCand) continue;
+            if (![v respondsToSelector:strengthSel] || ![v respondsToSelector:stringSel]) continue;
+            CGFloat st = ((CGFloat (*)(id, SEL))objc_msgSend)(v, strengthSel);
+            if (st > 1.0) continue;
+            id s = ((id (*)(id, SEL))objc_msgSend)(v, stringSel);
+            if (![s isKindOfClass:[NSString class]]) continue;
+            NSString *str = (NSString *)s;
+            if (!timeCand && AWLooksLikeTime(str)) { timeCand = v; continue; }
+            if (!dateCand && str.length > 0 && !AWLooksLikeTime(str) && [str rangeOfString:@"%"].location == NSNotFound) {
+                dateCand = v;
+            }
+        }
+    }
+
+    _timeView = timeCand;
+    _dateSysLabel = dateCand;
+    AWLog(@"lock scan: timeView=%d dateLabel=%d", timeCand != nil, dateCand != nil);
+}
+
+#pragma mark 挂载 / 隐藏
+
+- (NSInteger)aw_zIndexInHost:(UIView *)host {
+    NSInteger idx = 0;
+    NSArray *subs = host.subviews;
+    NSUInteger n = subs.count;
+    for (NSUInteger i = 0; i < n; i++) {
+        UIView *sv = [subs objectAtIndex:i];
+        if (sv == _content) continue;
+        NSString *cn = AWClassName(sv);
+        if ([cn rangeOfString:@"Wallpaper"].location != NSNotFound ||
+            [cn rangeOfString:@"Backdrop"].location != NSNotFound) {
+            idx = (NSInteger)i + 1;
+        }
+    }
+    if (idx > (NSInteger)n) idx = (NSInteger)n;
+    return idx;
+}
+
+- (void)aw_applyWidgetPrefsToContent:(AWLockContentView *)c {
+    if (!c) return;
+    [c setWidgetVisibilityBattery:AWPrefBool(@"WidgetBattery", YES)
+                          calendar:AWPrefBool(@"WidgetCalendar", YES)
+                           weather:AWPrefBool(@"WidgetWeather", YES)];
+}
+
+- (void)aw_ensureContentInHost:(UIView *)host {
+    if (!_content) {
+        _content = [[AWLockContentView alloc] initWithFrame:host.bounds];
+        _content.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        _content.hidden = YES;
+        _appliedRevision = -1;
+        _lastClock = nil;
+        _lastDateText = nil;
+        _weatherText = nil;
+        _lastBatteryPercent = -999;
+        _lastCharging = NO;
+    }
+    if (_content.superview != host) {
+        [_content removeFromSuperview];
+        NSInteger idx = [self aw_zIndexInHost:host];
+        if (idx < 0) idx = 0;
+        if (idx > (NSInteger)host.subviews.count) idx = (NSInteger)host.subviews.count;
+        [host insertSubview:_content atIndex:idx];
+        AWLog(@"lock overlay attached (z=%ld)", (long)idx);
+    }
+    if (!CGRectEqualToRect(_content.frame, host.bounds)) {
+        _content.frame = host.bounds;
+    }
+    [self aw_applyWidgetPrefsToContent:_content];
+    [self aw_ensureGestureInHost:host];
+}
+
+- (void)aw_ensureGestureInHost:(UIView *)host {
+    BOOL want = AWPrefBool(@"LongPressGallery", YES);
+    if (want) {
+        if (!_longPress) {
+            _longPress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(aw_handleLongPress:)];
+            _longPress.minimumPressDuration = 0.45;
+            _longPress.allowableMovement = 30.0;
+            _longPress.cancelsTouchesInView = NO;
+            _longPress.delaysTouchesBegan = NO;
+            _longPress.delegate = self;
+        }
+        if (_longPress.view != host) {
+            [_longPress.view removeGestureRecognizer:_longPress];
+            [host addGestureRecognizer:_longPress];
+        }
+    } else if (_longPress.view) {
+        [_longPress.view removeGestureRecognizer:_longPress];
+    }
+}
+
+- (void)aw_hideNativeLabels:(BOOL)hide {
+    if (hide) {
+        if (_timeView && !_timeView.hidden) _timeView.hidden = YES;
+        if (_dateSysLabel && !_dateSysLabel.hidden) _dateSysLabel.hidden = YES;
+    } else {
+        if (_timeView) _timeView.hidden = NO;
+        if (_dateSysLabel) _dateSysLabel.hidden = NO;
+    }
+}
+
+- (void)aw_hideRestoreNative {
+    if (!_showing && (_content == nil || _content.hidden)) return;
+    if (_content) _content.hidden = YES;
+    [self aw_hideNativeLabels:NO];
+    _showing = NO;
+}
+
+#pragma mark 主题应用
+
+- (void)aw_applyTheme:(AWTheme *)theme animated:(BOOL)animated {
+    if (!_content || !theme) return;
+    AWWallpaperStore *store = [AWWallpaperStore sharedStore];
+    UIImage *wall = [store fullImageForTheme:theme];
+    UIImage *depth = (theme.depth && theme.depthAvailable) ? [store depthImageForTheme:theme] : nil;
+    if (animated) {
+        [_content transitionToTheme:theme wallpaper:wall depth:depth duration:0.35];
+    } else {
+        [_content applyTheme:theme wallpaper:wall depth:depth animated:NO];
+    }
+    _lastClock = nil;
+    _lastDateText = nil;
+}
+
+- (void)refreshFromStoreAnimated:(BOOL)animated {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self refreshFromStoreAnimated:animated]; });
+        return;
+    }
+    if (!_content) return;
+    AWWallpaperStore *store = [AWWallpaperStore sharedStore];
+    AWTheme *theme = [store currentTheme];
+    if (!theme) {
+        [self aw_hideRestoreNative];
+        return;
+    }
+    [self aw_applyTheme:theme animated:animated];
+    _appliedRevision = [store revision];
+    [self aw_updateClockForce:YES];
+    [self aw_updateBatteryAndCalendar];
+    [self aw_updateWeather:YES];
+}
+
+- (void)refreshWidgets {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self refreshWidgets]; });
+        return;
+    }
+    [self aw_applyWidgetPrefsToContent:_content];
+    [self aw_updateWeather:NO];
+}
+
+#pragma mark 文本刷新
+
+- (void)aw_updateClockForce:(BOOL)force {
+    AWTheme *theme = _content.theme;
+    if (!theme) return;
+    NSDate *now = [NSDate date];
+    NSString *clock = [_timeFmt stringFromDate:now];
+    NSString *dateText = AWDateTextForStyle(theme.dateStyle, now);
+    BOOL dateHidden = (theme.dateStyle == 2);
+    NSString *lastClock = _lastClock ?: @"";
+    BOOL sameClock = [clock isEqualToString:lastClock];
+    BOOL sameDate = (dateText == _lastDateText) || (dateText != nil && _lastDateText != nil && [dateText isEqualToString:_lastDateText]);
+    if (!force && sameClock && sameDate) return;
+    _lastClock = [clock copy];
+    _lastDateText = [dateText copy];
+    [_content setTimeText:clock dateText:dateText dateHidden:dateHidden];
+}
+
+- (void)aw_updateBatteryAndCalendar {
+    if (!_content) return;
+    AWEnsureBatteryMonitoring();
+    float lvl = AWBatteryLevel();
+    NSInteger percent = (lvl < 0.0f) ? -1 : (NSInteger)lroundf(lvl * 100.0f);
+    BOOL charging = AWIsCharging();
+    if (percent != _lastBatteryPercent || charging != _lastCharging) {
+        _lastBatteryPercent = percent;
+        _lastCharging = charging;
+        [_content setBatteryPercent:percent charging:charging];
+    }
+    [_content setCalendarText:AWShortDateText([NSDate date])];
+}
+
+- (void)aw_updateWeather:(BOOL)allowRefresh {
+    if (!_content) return;
+    if (allowRefresh) [[AWWeather sharedWeather] refreshIfNeeded];
+    NSString *txt = [[AWWeather sharedWeather] widgetText];
+    BOOL same = (txt == _weatherText) || (txt == nil && _weatherText == nil) || (txt != nil && _weatherText != nil && [txt isEqualToString:_weatherText]);
+    if (!same) {
+        _weatherText = [txt copy];
+        [_content setWeatherText:_weatherText];
+    }
+}
+
+#pragma mark 每 tick 工作
+
+- (void)aw_fixZOrderAndGesture {
+    if (_content && _host && _content.superview == _host) {
+        NSInteger want = [self aw_zIndexInHost:_host];
+        NSInteger have = (NSInteger)[_host.subviews indexOfObject:_content];
+        if (have != NSNotFound && have != want) {
+            [_content removeFromSuperview];
+            if (want < 0) want = 0;
+            if (want > (NSInteger)_host.subviews.count) want = (NSInteger)_host.subviews.count;
+            [_host insertSubview:_content atIndex:want];
+        }
+    }
+    if (_host) [self aw_ensureGestureInHost:_host];
+}
+
+- (void)aw_tick {
+    if (![NSThread isMainThread]) return;
+    AODWakeManager *mgr = [AODWakeManager sharedManager];
+    if ([mgr isAODActive]) return;               // AOD 黑底窗口盖住一切，不必更新锁屏层
+    if (!AWPrefBool(@"LockOverlayEnabled", YES)) {
+        [self aw_hideRestoreNative];
+        return;
+    }
+    if ([mgr isDisplayAsleep]) return;           // 真正熄屏中
+
+    if (_needsScan || !_dateView || !_dateView.window) {
+        [self aw_maybeScan];
+    }
+    if (!_dateView || !_dateView.window || !AWViewIsVisible(_dateView)) {
+        [self aw_hideRestoreNative];
+        _tick++;
+        return;
+    }
+
+    UIView *host = AWHostViewFor(_dateView);
+    if (!host) {
+        [self aw_hideRestoreNative];
+        return;
+    }
+    _host = host;
+    [self aw_ensureContentInHost:host];
+    if (!_content) return;
+
+    AWWallpaperStore *store = [AWWallpaperStore sharedStore];
+    AWTheme *theme = [store currentTheme];
+    if (!theme) {                               // 没有任何壁纸 -> 使用系统原生锁屏外观
+        [self aw_hideRestoreNative];
+        _tick++;
+        return;
+    }
+
+    NSInteger rev = [store revision];
+    if (rev != _appliedRevision) {
+        [self aw_applyTheme:theme animated:(_showing && _appliedRevision >= 0)];
+        _appliedRevision = rev;
+    }
+
+    // 对齐系统原生时钟的中心位置
+    if (_timeView && _timeView.window && _content.window) {
+        CGRect tr = [_timeView convertRect:_timeView.bounds toView:_content];
+        if (tr.size.height > 2.0) _content.anchorY = CGRectGetMidY(tr);
+    }
+
+    [self aw_hideNativeLabels:YES];
+    _content.hidden = NO;
+    _showing = YES;
+
+    [self aw_updateClockForce:NO];
+
+    _tick++;
+    if ((_tick % 10) == 0) {
+        [self aw_updateBatteryAndCalendar];
+        [self aw_updateWeather:YES];
+        [self aw_fixZOrderAndGesture];
+    } else if ((_tick % 4) == 0) {
+        [self aw_updateWeather:NO];
+    }
+}
+
+#pragma mark 长按手势
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
+    return YES;
+}
+
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
+    if (gestureRecognizer == _longPress) {
+        return _showing && _content != nil && !_content.hidden && AWPrefBool(@"LongPressGallery", YES);
+    }
+    return YES;
+}
+
+- (void)aw_handleLongPress:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    if (!_showing || !_content || _content.hidden) return;
+    if ([AWGalleryViewController isPresented]) return;
+    AWLog(@"long press on lock screen -> opening gallery");
+    [AWGalleryViewController presentGallery];
+}
+
+@end

@@ -1,149 +1,152 @@
-# AODWake — 全天候显示（AOD）+ 双击屏幕唤醒
+# AODWake 2.0 —— iOS 16 风格锁屏 + AOD 常亮（已合并 WallX）
 
-面向 **iPhone 6 / iOS 12.5.7 / Amethyst（rootful 越狱，iphoneos-arm，arm64）** 的 SpringBoard 插件（Theos 工程）。
+面向 **iPhone 6 / iOS 12.5.7（rootful，arm64，Amethyst + Sileo）** 的 SpringBoard 插件（Theos 工程，GitHub Actions 云编译）。
 
-- 锁屏熄屏时不再真正黑屏，而是以**极低背光**保持显示：大号细体时钟、日期、电量图标与百分比（黑底，模仿 iOS 16 全天候显示布局）。
-- 在 AOD 画面上**双击屏幕任意位置**即恢复到正常亮度的锁屏；之后用 Touch ID / 密码解锁。
-- 纯 plist 设置面板：系统「设置 → 全天候显示与双击唤醒」，可调亮度、仅充电启用、低电量自动关闭、显示项、诊断日志等。
+2.0.0 把原来的 **AODWake**（模拟全天候显示 + 双击唤醒）和 **WallX**（锁屏壁纸 / 时钟自定义）合并成一个插件，并按 iOS 16 锁屏的思路重写：
 
-> 本工程是完整源码 + GitHub Actions 自动打包配置。**当前环境（Windows，无 macOS / Theos / 真机）没有编译出 `.deb`，也无法上机验证**，请按下面步骤用 GitHub Actions 编译后安装，并先阅读「硬件限制与风险」。
+- 多张锁屏壁纸 + 壁纸图库（长按锁屏进入）
+- 每张壁纸独立保存自己的时钟字体、颜色、大小、位置、日期样式、压暗、景深开关
+- 时钟下方小组件：电池、日历、天气
+- 人像景深（近似）：人脸区域前景层盖在时间之上
+- 切换壁纸 / 进入图库 / 退出图库都带过渡动画
+- 完全重写性能路径：不再每 0.25 秒遍历整棵视图树，改为「0.5 秒轻量心跳 + 事件驱动重扫」
+- AOD 增加防烧屏像素位移，并沿用当前壁纸的时钟字体与颜色
 
 ---
 
-## 一、先看这里：iPhone 6 的硬件限制与实现原理
+## 一、功能清单（对照 iOS 16 锁屏）
 
-| 需求 | iPhone 6 的真实情况 | 本插件的做法 |
+| iOS 16 特性 | 本插件实现 | 说明 |
 | --- | --- | --- |
-| 全天候显示 | iPhone 6 是 **LCD 屏**，没有 iPhone 14 Pro 之后 OLED 的「1Hz 低功耗常显」硬件 | 在系统请求熄屏时**接管背光**：不把背光降到 0，而是改为极低系数（默认 0.035，可在设置中调为 0.06 / 0.10），并用一个全屏黑色 `UIWindow` 盖在锁屏上方显示时钟/日期/电量。系统仍认为屏幕已熄灭，设备保持锁屏状态 |
-| 双击屏幕唤醒 | 黑屏熄屏时 iPhone 6 的触控芯片不工作，**不存在**类似 iPhone X 之后的「黑屏双击唤醒」 | 双击唤醒作用在 **AOD 常亮画面**上：双击 → 调用 `SBBacklightController` 的唤醒接口恢复到正常亮度锁屏。黑屏状态下仍用 Home / 电源键唤醒（系统原生行为） |
+| 多个锁定屏幕、轻松切换 | ✅ 壁纸图库（横向卡片）+ 长按锁屏打开 | 左右滑动卡片切换，选中即生效；卡片有缩放 / 透明度聚焦动效 |
+| 从相册添加壁纸 | ✅「＋ 新增壁纸」 | 自带相册选择器，直接读取 `/var/mobile/Media/DCIM`（以及 `/var/mobile/Documents/AODWake/`），不弹相册权限框；选中后自动裁成 750×1334 |
+| 删除壁纸 | ✅「删除」按钮（带确认） | 删除最后一张后锁屏恢复系统原生外观（等于临时关闭壁纸覆盖） |
+| 自定字体样式 | ✅ 17 种内置字体（细体 / 超细 / 苹方 / 几何 / 衬线 / 古典 / 手写 / 花体…） | 每个字体块直接用该字体渲染「12:30」预览，点一下即换 |
+| 自定颜色 | ✅ 13 种预设色（白 / 银 / 暖白 / 黄 / 橙 / 粉 / 紫 / 天蓝 / 蓝 / 薄荷 / 绿 / 红 / 墨黑） | 颜色同时作用于时间、日期与文字阴影 |
+| 时钟大小 / 位置 / 壁纸压暗 | ✅ 面板内三条滑块 | 位置以 375 宽度为基准，范围 −90 ~ +90 |
+| 日期样式 | ✅ 日期 · 星期 / 仅日期 / 隐藏 | 中文环境显示「12月19日 星期六」等，自动跟随系统 12/24 小时制 |
+| 小组件（电池、日历、天气） | ✅ 时钟下方三个胶囊：`电量 82%`、`12月19日 周六`、`☀ 12°` | 电池/日历离线可用；天气通过 `ipwho.is`（IP 定位）+ `open-meteo`（当前气温）获取，30 分钟刷新一次，无网络或失败时自动隐藏；面板与「设置」里都能开关 |
+| 照片主体置于时间之前（景深） | ⚠️ **近似实现** | 添加壁纸时用 `CIDetector` 检测人脸，把「人脸 + 颈部/肩部」的椭圆区域羽化成透明前景层（`_fg.png`），盖在时钟之上，形成人像在时间前面的效果；未检测到可与人脸重叠的人像时开关置灰。真正像素级抠发丝的景深需要 A12 及以上神经引擎，iPhone 6 做不到 |
+| 通知出现在锁定屏幕底部 / 列表 / 叠放 / 计数视图 | ❌ 未改动，保持 iOS 12 原生通知 | 重排系统通知中心风险高，本版本刻意不碰；时钟位置默认对齐原系统时钟区域，尽量避免与通知重叠（可用「时钟位置」滑块微调） |
+| 切换 / 退出动画 | ✅ 新壁纸 0.35s 淡入 + 时钟样式 CrossDissolve；图库卡片随滚动缩放淡出；退出图库时整体缩小淡出并交叉淡入新壁纸 | 全部用 UIView / CALayer 动画，无额外渲染负担 |
 
-**代价（务必知晓）**
+原 AODWake 功能全部保留：
 
-- 这是「假 AOD / 环境屏」：屏幕背光一直亮着，只是很暗。iPhone 6 电池 1810 mAh，长时间常亮会比正常熄屏**明显更耗电**（预计每小时多消耗可观电量，具体取决于电池健康度与亮度档位；建议先用「仅充电时启用」观察一晚）。
-- LCD 长期低亮显示静态画面可能有轻微残影/背光老化，建议使用「极暗」档并避免长期插电常亮；插件默认开启「电量低于 20% 且未充电时自动关闭 AOD」。
-- **依赖 SpringBoard 私有方法**（`SBBacklightController` 的 `_animateBacklightToFactor:duration:source:silently:completion:`、`setBacklightFactor:source:`、`turnOnScreenFullyWithBacklightSource:`，以及 `SBLockScreenManager` 的 `isUILocked`）。这些接口按 iOS 12 的公开逆向资料编写，但**未在本机编译、未上真机验证**；如果某个入口在 12.5.7 上名称或行为不同，表现可能是「AOD 不触发」或「双击无反应」，而不是崩溃；极端情况下若 SpringBoard 异常，处理方式见「常见问题」。
+- 熄屏拦截（`SBBacklightController`）→ 极低背光 + 黑底 AOD 时钟（AOD 亮度三档、仅充电时启用、低于 20% 且未充电自动关闭）
+- 双击 AOD 画面任意位置唤醒回正常亮度锁屏
+- AOD 时钟沿用当前壁纸的字体和颜色（变暗显示）
+- **新增防烧屏**：AOD 每 60 秒整体平移 3–4 像素（8 个位置循环），可在设置中关闭
 
 ---
 
-## 二、目录结构
+## 二、使用方式
+
+1. 安装 deb（见第五节），SpringBoard 会自动注销重载。
+2. **首次安装**：还没有任何壁纸 → 锁屏与系统原生一致。长按锁屏空白处 0.45 秒 → 打开壁纸图库。
+3. 图库里：
+   - **左右滑动**卡片切换壁纸（松开停稳即选中并保存）；卡片下方标注「壁纸 N · 当前」。
+   - **＋ 新增壁纸**：进入照片选择器（最新照片在最前），点一张 → 自动裁切、生成缩略图、检测人脸/生成景深前景层 → 新卡片加入并选中。
+   - **自定锁屏**：底部弹出面板，顶部卡片就是实时预览；点「完成」或点面板外收起并保存。
+   - **删除**：确认后删除当前卡片（包括图片、缩略图、景深前景文件）。
+   - 右上角**完成**退出图库。
+4. 设置 → **全天候显示与双击唤醒**：AOD 开关/亮度、双击唤醒、提示文字、锁屏壁纸总开关、长按图库开关、三个小组件开关、AOD 像素位移防烧屏、诊断日志。
+
+> 老用户：如果之前装过 WallX 1.0.0，它的 `lock.jpg` 和旧偏好会在首次加载时自动迁移为第一张壁纸；`control` 里已写 `Conflicts / Replaces / Provides: com.qwenwork.wallx`，用 Sileo/Filza 覆盖安装会替换旧 WallX。若用 `dpkg -i` 手动装，请先卸掉旧 WallX，避免两个插件同时绘制锁屏。
+
+---
+
+## 三、目录结构
 
 ```
 AODWake/
 ├── .github/workflows/build.yml      # GitHub Actions：推送后自动编译出 .deb
-├── Makefile                         # Theos 配置：arm64 / 最低 iOS 12.0 / ARC
-├── control                          # deb 元信息（包名 com.qwenwork.aodwake）
-├── Tweak.x                          # Logos Hook：SBBacklightController 三个入口
-├── AODWakeManager.h / .m            # 状态机 + AOD 界面（时钟/日期/电量/提示）+ 双击手势
-├── AODWake.plist                    # 注入过滤：仅 SpringBoard（Theos 打包时自动装到 /Library/MobileSubstrate/DynamicLibraries/）
+├── Makefile                         # Theos：arm64 / 最低 iOS 12.0 / ARC
+├── control                          # 包元信息（com.qwenwork.aodwake 2.0.0，替代 com.qwenwork.wallx）
+├── Tweak.x                          # Logos Hook：SBBacklightController 三入口 + SBFLockScreenDateView 布局通知
+├── AODWakeManager.h / .m            # AOD 状态机：熄屏拦截、AOD 窗口、双击唤醒、防烧屏位移
+├── AWPrefs.h / .m                   # 偏好读写、颜色/字体、日期格式、电池、路径工具
+├── AWTheme.h / .m                   # 单张壁纸的主题模型（字体/颜色/大小/位置/日期/压暗/景深）+ 可选字体与颜色
+├── AWImageUtil.h / .m               # ImageIO 解码缓存、裁切缩放、人脸检测、景深前景生成
+├── AWWallpaperStore.h / .m          # 多壁纸存储（wallpapers.plist + walls/）+ 旧 WallX 迁移
+├── AWWeather.h / .m                 # 天气小组件数据源（ipwho.is + open-meteo）
+├── AWLockContentView.h / .m         # 可复用锁屏内容视图：壁纸/压暗/时钟/日期/胶囊小组件/景深/动画/AOD 模式
+├── AWLockScreenPresenter.h / .m     # 挂载到锁屏、轻量心跳、长按手势、原生时钟隐藏与对齐
+├── AWGalleryViewController.h / .m   # 壁纸图库（卡片轮播、缩放聚焦、新增/删除/自定入口、HUD/Toast）
+├── AWEditorSheetView.h / .m         # 「自定锁屏」底部面板
+├── AWPhotoPickerController.h / .m   # 相册选择器（DCIM 网格）
+├── AODWake.plist                    # 注入过滤：仅 SpringBoard（Theos 打包时自动装到 DynamicLibraries）
 ├── layout/
-│   └── Library/PreferenceLoader/Preferences/AODWake.plist       # 设置面板（纯 plist）
+│   ├── DEBIAN/postinst              # 安装后自动注销 SpringBoard
+│   └── Library/PreferenceLoader/Preferences/AODWake.plist   # 设置面板（纯 plist）
 ├── .gitignore
 └── README.md
 ```
 
-## 三、用 GitHub Actions 编译（不需要 Mac）
+数据目录（设备上）：`/var/mobile/Library/Application Support/AODWake/`
 
-1. 在 GitHub 新建一个仓库（公开/私有均可）。
-2. 把本目录**全部内容**推到仓库根目录（注意 `.github` 是隐藏目录，要一起上传）。
-   - 用网页上传时如果 `.github` 传不上去：在仓库页 `Add file → Create new file`，文件名填 `.github/workflows/build.yml`，粘贴本目录同名文件内容后提交即可。
-   - 或者用 GitHub Desktop / 命令行：
-     ```bash
-     cd AODWake
-     git init
-     git add -A
-     git commit -m "init AODWake"
-     git branch -M main
-     git remote add origin https://github.com/<你的用户名>/<仓库名>.git
-     git push -u origin main
-     ```
-3. 打开仓库的 **Actions** 标签页，等待 `Build AODWake` 运行完成（也可点 `Run workflow` 手动触发）。
-4. 进入本次运行记录，在页面底部 **Artifacts** 下载 `AODWake-deb`，解压得到：
-   `com.qwenwork.aodwake_1.0.0_iphoneos-arm.deb`
+- `wallpapers.plist`：`{ version, current, items: [ {identifier, file, font, color, scale, offsetY, dim, dateStyle, depth, depthAvailable, createdAt}, … ] }`
+- `walls/<uuid>.jpg`（750×1334 主图）、`<uuid>_thumb.jpg`（360×640 缩略图）、`<uuid>_fg.png` / `<uuid>_fg_thumb.png`（景深前景层）
+- `weather.plist`：天气缓存
 
-CI 流程：克隆 `theos/theos` 与 `theos/sdks`（稀疏检出 `iPhoneOS14.5.sdk`）→ `brew install make xz ldid` → `gmake clean package FINALPACKAGE=1` → 上传 `packages/*.deb`。
+---
 
-> 若 `theos/sdks` 稀疏检出失败：把 `build.yml` 里 `sparse-checkout: iPhoneOS14.5.sdk` 一行删掉改成全量检出，或换成 `iPhoneOS16.5.sdk`。
-> 若 `macos-latest` 镜像变化导致 `brew install` 报错：把 `brew install make xz ldid` 改成分别执行或删掉已预装的包。
+## 四、编译（本机无 macOS，用 GitHub Actions）
 
-本地有 Theos 时（macOS / Linux / WSL）：
+仓库：https://github.com/ZMzwzh/AODWake （`main` 分支）。
+
+- 推送 / Actions 页点 `Run workflow` 即触发 `Build AODWake`：
+  克隆 `theos/theos` 与 `theos/sdks`（稀疏检出 `iPhoneOS14.5.sdk`）→ `brew install make xz ldid` → `chmod 755 layout/DEBIAN/postinst` → `gmake clean package FINALPACKAGE=1` → 上传 `packages/*.deb` 为产物 `AODWake-deb`。
+- 本地有 Theos（macOS / Linux / WSL）时：
 
 ```bash
 export THEOS=~/theos
 cd AODWake
 make clean package FINALPACKAGE=1
-# 产物：packages/com.qwenwork.aodwake_1.0.0_iphoneos-arm.deb
+# 产物：packages/com.qwenwork.aodwake_2.0.0_iphoneos-arm.deb
 ```
-
-## 四、安装到手机
-
-任选其一（与之前 HelloTweak 相同）：
-
-- **Filza**：把 `.deb` 传到手机，在 Filza 中点击 `.deb` → Install。
-- **Sileo / Zebra**：把 `.deb` 放到 `/var/mobile/Documents/` 后用 Sileo 打开安装（需已安装 `PreferenceLoader`，Sileo 里搜一下即可）。
-- **SSH**：
-  ```bash
-  scp com.qwenwork.aodwake_1.0.0_iphoneos-arm.deb root@<手机IP>:/var/mobile/Documents/
-  # 手机上：
-  dpkg -i /var/mobile/Documents/com.qwenwork.aodwake_1.0.0_iphoneos-arm.deb
-  killall -9 SpringBoard
-  ```
-
-安装后文件位置：
-
-- `/Library/MobileSubstrate/DynamicLibraries/AODWake.dylib` 及 `AODWake.plist`
-- `/Library/PreferenceLoader/Preferences/AODWake.plist`
-
-如安装后没有自动注销，请手动重启 SpringBoard（`killall -9 SpringBoard` 或重新越狱/重启）。
-
-## 五、使用与验证
-
-1. 安装并注销后，点亮手机、解锁再按电源键锁屏（或等它自动锁屏）。
-2. 正常熄屏流程被接管：屏幕不会全黑，而是变成**黑底大字时钟 + 日期 + 底部电量 + 小字「双击屏幕唤醒」**。
-3. 在 AOD 画面上**双击屏幕**：恢复到正常亮度的锁屏，随后 Touch ID / 密码解锁。
-4. 在 AOD 画面按 **Home 键 / 电源键**：同样回到正常锁屏（系统原生唤醒，插件会自动撤下 AOD 画面）。
-5. 打开「设置 → 全天候显示与双击唤醒」，可实时调整（下一次熄屏 / 约 10 秒内生效，无需注销）：
-
-| 设置项 | 默认 | 说明 |
-| --- | --- | --- |
-| 启用全天候显示 | 开 | 总开关。关闭后熄屏恢复为系统原生黑屏 |
-| AOD 屏幕亮度 | 极暗（0.035） | 可选 较暗（0.06）/ 微亮（0.10） |
-| 仅充电时启用 AOD | 关 | 打开后只有插电时才进入 AOD，最省电 |
-| 电量低于 20% 且未充电时关闭 AOD | 开 | 触发时直接真正熄屏 |
-| 显示日期 / 显示电量 | 开 / 开 | 控制 AOD 画面元素 |
-| 双击 AOD 屏幕唤醒 | 开 | 关闭后 AOD 下双击无效，只能用 Home / 电源键唤醒 |
-| 显示「双击屏幕唤醒」提示文字 | 开 | AOD 底部那行小字 |
-| 输出诊断日志 | 关 | 打开后在系统日志输出 `[AODWake]` 前缀信息（Mac 的 Console.app 或 `idevicesyslog` 查看） |
-
-## 六、常见问题 / 排错
-
-| 现象 | 排查 |
-| --- | --- |
-| 设置里找不到「全天候显示与双击唤醒」 | 确认 Sileo 已装 `PreferenceLoader`；确认 `/Library/PreferenceLoader/Preferences/AODWake.plist` 存在；杀掉设置 App 重开 |
-| 锁屏熄屏后还是黑屏，没有 AOD | 确认 Sileo 已安装 `AOD Wake`；确认 `/Library/MobileSubstrate/DynamicLibraries/AODWake.dylib` 在；设置里开关为开（ChargingOnly 时需插电；电量 <20% 且未充电会被自动关闭）；重启 SpringBoard 再试 |
-| 想确认卡在哪一步 | 先在设置里打开「输出诊断日志」，锁屏一次后看日志：`[AODWake] intercept backlight-off request ...` 出现说明熄屏被接管；`AOD entered` 说明界面已弹出；若一条都没有，说明 12.5.7 的熄屏入口与预期不同，把日志发给开发者调整 Hook |
-| AOD 亮了但双击没反应 | 确认「双击 AOD 屏幕唤醒」为开；看日志是否有 `double tap detected -> waking`；可先试 Home 键是否能正常亮屏 |
-| 双击后只恢复了一瞬间又变暗 | 说明原生唤醒接口未生效、走了后备设置亮度；看日志 `wake fallback`，把日志发给开发者 |
-| 耗电太快 | 改用「极暗」档、打开「仅充电时启用 AOD」、或不用时关闭总开关 |
-| 卸载 | Sileo 中卸载 `AOD Wake`，或 `dpkg -r com.qwenwork.aodwake` 后 `killall -9 SpringBoard`；或 Filza 删除上述两个 dylib 文件 + 设置 plist 后重启 |
-
-**如果安装后出现持续注销 / 白苹果 / 无法进桌面**：长按电源 + Home 强制重启；用 Amethyst 重新越狱时选择不加载插件（或借助 SSH / Filza）删除 `/Library/MobileSubstrate/DynamicLibraries/AODWake.dylib` 与 `AODWake.plist`，再重启即可恢复。
 
 ---
 
-## 七、实现说明（给想继续改的人）
+## 五、安装
 
-- `Tweak.x` Hook `SBBacklightController`：
-  - `-_animateBacklightToFactor:duration:source:silently:completion:` 与 `-setBacklightFactor:source:`：当请求的 `factor <= 0.02`（熄屏）且满足条件（总开关开、设备处于锁屏 `isUILocked`、电量/充电条件满足）时，把 `factor` 换成环境亮度系数并异步进入 AOD；否则原样透传，并记录正常亮度（用于后备唤醒）。
-  - `-turnOnScreenFullyWithBacklightSource:`：系统/硬件唤醒入口，通知管理器撤下 AOD。
-  - 插件自己发起的背光调用通过 `insideHijackedCall` 标记透传，避免递归接管；`suppressHijack` 用于退出 AOD 时真正熄屏或唤醒。
-- `AODWakeManager`：
-  - AOD 界面窗口层级 `UIWindowLevelAlert + 100`，全屏黑色，不抢 key window；`UITapGestureRecognizer`（2 击）触发 `aw_wakeFromAOD` → 调用 `turnOnScreenFullyWithBacklightSource:0`，1.2 秒后若背光仍 <0.03 则用记录的亮度强制恢复。
-  - 0.5 秒定时器刷新时间（仅在文本变化时写 label）、约每 10 秒刷新电量并复查条件；进入 3 秒后若发现 `backlightFactor` 明显高于环境亮度（系统通过未 Hook 到的路径点亮了屏幕），自动退出 AOD。
-  - 界面全部代码绘制（含电池图标 `CoreGraphics`），无图片资源，避免 @2x/@3x 适配问题。
-- 偏好域 `com.qwenwork.aodwake`，用 `CFPreferences` 读取，与 PreferenceLoader plist 中的 `defaults` 一致。
+- **Filza**：把 `.deb` 传到手机，点开 → Install。
+- **Sileo / Zebra**：把 `.deb` 放到 `/var/mobile/Documents/` 用 Sileo 打开安装。
+- **SSH**：
 
-## 八、可扩展方向
+```bash
+scp com.qwenwork.aodwake_2.0.0_iphoneos-arm.deb root@<手机IP>:/var/mobile/Documents/
+# 手机上：
+dpkg -i /var/mobile/Documents/com.qwenwork.aodwake_2.0.0_iphoneos-arm.deb
+killall -9 SpringBoard
+```
 
-- 想在 AOD 上显示通知图标/未读数量、充电闪电动画、整点冒号闪烁：在 `AODOverlayView` 里扩展即可。
-- 想要横屏 AOD：`AODOverlayViewController` 已允许旋转，`AODOverlayView -layoutSubviews` 按 `bounds` 自适应。
-- 如果日志显示熄屏入口不是这两个方法：把日志里的调用栈/方法名补进 `Tweak.x` 的 `%hook SBBacklightController` 即可。
+依赖只有 `mobilesubstrate`；设置面板需要 PreferenceLoader（没有面板不影响锁屏功能，长按图库与所有自定都在锁屏内完成）。
+
+卸载：Sileo/Filza 卸载 `AOD Wake · WallX 锁屏壁纸`，或 `dpkg -r com.qwenwork.aodwake`。数据目录不会自动删除，如需彻底清理可手动删 `/var/mobile/Library/Application Support/AODWake`。
+
+---
+
+## 六、性能与稳定性设计（针对之前「卡顿」的整改）
+
+| 旧 WallX 的做法 | 2.0.0 的做法 |
+| --- | --- |
+| 0.25s 定时器每 tick 递归遍历所有窗口的全部子视图找 `SBFLockScreenDateView` | 只在「首次 / 锁屏重新布局（Hook `SBFLockScreenDateView -layoutSubviews`）/ 引用失效」时扫描，其余 tick 只读弱引用；扫描最短间隔 1.5s |
+| 每 tick 都 `sizeToFit`、改约束、`addSubview`/`bringSubviewToFront`、重设图片 | 文本变了才改 label；只有主题变化（`store.revision` 变化）才重新应用主题与图片；层级只在必要时调整（每 5 秒对账一次） |
+| 每 tick 重读全部偏好并重建 `NSDateFormatter` | 偏好只在用到时读取；`NSDateFormatter` 全局缓存复用 |
+| 每 tick `[UIImage imageWithContentsOfFile:]`（主线程同步解码） | ImageIO 后台按需解码 + `NSCache` 缓存（主图 ≤1400px、缩略图 ≤520px、相册缩略图 220px、上限 56MB）；裁切/人脸检测/景深生成全在串行后台队列 |
+| 无壁纸 / 无锁屏时也全速空转 | 真正熄屏（`isDisplayAsleep`）或 AOD 运行时锁屏层直接 `return`；锁屏不可见时每 tick 只做一次可见性判断 |
+| — | 图库打开时禁用自动锁屏（`idleTimerDisabled`），退出恢复；图片全部限制尺寸，避免 Jetsam |
+
+其它稳定性措施：所有系统视图引用均为 `__weak`；所有 `objc_msgSend` 调用前先 `respondsToSelector:`；所有 UI 更新切回主线程；对系统视图只隐藏/恢复原生时钟与日期标签，不删除不改约束。
+
+---
+
+## 七、已知限制与排查
+
+- **未在真机验证**：当前只在 GitHub Actions 上完成编译、链接、打包与解包校验；锁屏私有视图（`SBFLockScreenDateView` 及其内部 `SBUILegibilityLabel`）在 12.5.7 上的实际层级/位置若与 12.4 有差异，表现可能是「时钟没对齐」或「自定义时钟重叠/重复」→ 先把「时钟位置」调回 0，或关闭「启用锁屏壁纸」恢复原生；打开诊断日志看 `[AODWake] lock scan:` 与 `gallery presented` 记录。
+- **AOD 是 LCD 模拟**：背光常亮会明显更耗电，默认开「低电量自动关闭」，建议先用「仅充电时启用」。iPhone 6 是 LCD，不存在 OLED 烧屏；「像素位移」用于减少 LCD 残影/背光老化。
+- **黑屏双击唤醒不存在**：双击唤醒只在 AOD 常亮画面上有效；完全黑屏时仍靠 Home / 电源键。
+- **景深是近似**：人脸椭圆羽化前景，不是像素级分割；只对正脸/清晰人像效果较好；可在面板中关闭。
+- **天气**：需要外网访问 `ipwho.is` 与 `api.open-meteo.com`，按 IP 定位（不弹定位权限）；离线时沿用上次缓存，从未成功则隐藏该胶囊。
+- **性能**：A8 上首次生成壁纸（裁切 + 人脸检测 + 景深 PNG）大约需要零点几到 1 秒，此时有「正在生成壁纸…」提示；若长时间卡在该提示，说明图片过大或内存紧张，可换小一点的图片重试。
+- **恢复方法**：设置里关掉「启用锁屏壁纸与自定义时钟」即可立刻回到系统原生锁屏；卸插件或删 `/Library/MobileSubstrate/DynamicLibraries/AODWake.dylib` 后 `killall -9 SpringBoard` 可彻底恢复。

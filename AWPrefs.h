@@ -1,0 +1,39 @@
+// AWPrefs.h — 共享工具：偏好读写 / 颜色字体 / 日期格式 / 电池 / 路径
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+#import <CoreFoundation/CoreFoundation.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
+#import <math.h>
+
+#define AW_DOMAIN @"com.qwenwork.aodwake"
+#define AW_LEGACY_DOMAIN @"com.qwenwork.wallx"
+
+BOOL AWLogEnabled(void);
+#define AWLog(fmt, ...) do { if (AWLogEnabled()) { NSLog((@"[AODWake] " fmt), ##__VA_ARGS__); } } while (0)
+
+BOOL AWPrefBool(NSString *key, BOOL fallback);
+void AWPrefSetBool(NSString *key, BOOL value);
+CGFloat AWPrefFloat(NSString *key, CGFloat fallback);
+void AWPrefSetFloat(NSString *key, CGFloat value);
+NSInteger AWPrefInt(NSString *key, NSInteger fallback);
+void AWPrefSetInt(NSString *key, NSInteger value);
+NSString *AWPrefString(NSString *key, NSString *fallback);
+void AWPrefSetString(NSString *key, NSString *value);
+id AWLegacyWallXPref(NSString *key);
+
+BOOL AWParseHex(NSString *hex, CGFloat *r, CGFloat *g, CGFloat *b);
+UIColor *AWColorFromHex(NSString *hex, CGFloat alpha);
+UIFont *AWFontNamed(NSString *name, CGFloat size);
+
+NSString *AWTimeFormatString(void);
+NSString *AWLongDateText(NSDate *date);
+NSString *AWShortDateText(NSDate *date);
+NSString *AWDateTextForStyle(NSInteger style, NSDate *date);
+
+NSString *AWAppSupportDir(void);
+NSString *AWEnsureDirectory(NSString *path);
+
+void AWEnsureBatteryMonitoring(void);
+BOOL AWIsCharging(void);
+float AWBatteryLevel(void);
