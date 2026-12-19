@@ -17,6 +17,8 @@ void AWPrefSetBool(NSString *key, BOOL value);
 CGFloat AWPrefFloat(NSString *key, CGFloat fallback);
 void AWPrefSetFloat(NSString *key, CGFloat value);
 NSInteger AWPrefInt(NSString *key, NSInteger fallback);
+/// 宽松读取整数：同时兼容 number 与 string 类型（PSLinkListCell 可能写成字符串）
+NSInteger AWPrefInteger(NSString *key, NSInteger fallback);
 void AWPrefSetInt(NSString *key, NSInteger value);
 NSString *AWPrefString(NSString *key, NSString *fallback);
 void AWPrefSetString(NSString *key, NSString *value);
@@ -27,8 +29,9 @@ UIColor *AWColorFromHex(NSString *hex, CGFloat alpha);
 UIFont *AWFontNamed(NSString *name, CGFloat size);
 
 NSString *AWTimeFormatString(void);
-NSString *AWLongDateText(NSDate *date);
-NSString *AWShortDateText(NSDate *date);
+NSString *AWLunarDateText(NSDate *date);      // 例：丙午年二月十四
+NSString *AWLongDateText(NSDate *date);       // 中文：4月1日周三 · 丙午年二月十四
+NSString *AWShortDateText(NSDate *date);      // 例：12月19日 周六
 NSString *AWDateTextForStyle(NSInteger style, NSDate *date);
 
 NSString *AWAppSupportDir(void);

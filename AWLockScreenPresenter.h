@@ -17,5 +17,8 @@
 /// 小组件显示开关变化后调用
 - (void)refreshWidgets;
 
+/// 设置面板「打开壁纸图库」按钮触发（Darwin 通知 com.qwenwork.aodwake.opengallery）
+- (void)handleOpenGalleryRequest;
+
 - (BOOL)isOverlayShowing;
 @end

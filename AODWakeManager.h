@@ -22,6 +22,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// 系统调用了「完全点亮屏幕」入口（用户按 Home / 电源键、闹钟或通知点亮等）
 - (void)noteScreenFullyOn;
 
+/// 外部请求（如设置面板按钮）：若正在 AOD，先轻触唤醒
+- (void)wakeFromAODIfNeeded;
+
 /// 是否正处于 AOD 常亮界面
 - (BOOL)isAODActive;
 

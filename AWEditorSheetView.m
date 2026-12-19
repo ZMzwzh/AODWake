@@ -179,7 +179,7 @@ static UIColor *AWEditorAccent(void) {
         NSInteger ds = _theme.dateStyle;
         if (ds < 0) ds = 0;
         if (ds > 2) ds = 2;
-        UISegmentedControl *seg = [[UISegmentedControl alloc] initWithItems:@[ @"日期 · 星期", @"仅日期", @"隐藏" ]];
+        UISegmentedControl *seg = [[UISegmentedControl alloc] initWithItems:@[ @"含农历", @"仅日期", @"隐藏" ]];
         seg.frame = CGRectMake(96.0, y + 1.0, _width - 96.0 - 16.0, 30.0);
         seg.selectedSegmentIndex = ds;
         [seg addTarget:self action:@selector(aw_dateChanged:) forControlEvents:UIControlEventValueChanged];
@@ -218,7 +218,7 @@ static UIColor *AWEditorAccent(void) {
     // ---------- 景深 ----------
     {
         UILabel *t = [[UILabel alloc] initWithFrame:CGRectMake(16.0, y, 200.0, 20.0)];
-        t.text = @"景深效果";
+        t.text = @"景深效果（人像置于时间之前）";
         t.textColor = [UIColor whiteColor];
         t.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightMedium];
         [_content addSubview:t];

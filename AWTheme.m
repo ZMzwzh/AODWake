@@ -11,7 +11,7 @@ static inline CGFloat aw_clamp(CGFloat v, CGFloat lo, CGFloat hi) {
     AWTheme *t = [[AWTheme alloc] init];
     t.identifier = [[NSUUID UUID] UUIDString];
     t.file = @"";
-    t.fontName = @"HelveticaNeue-Thin";
+    t.fontName = @"system-heavy";
     t.colorHex = @"#FFFFFF";
     t.scale = 1.0;
     t.offsetY = 0.0;
@@ -19,6 +19,7 @@ static inline CGFloat aw_clamp(CGFloat v, CGFloat lo, CGFloat hi) {
     t.dateStyle = 0;
     t.depth = NO;
     t.depthAvailable = NO;
+    t.styleVersion = 2;
     t.createdAt = (NSInteger)[[NSDate date] timeIntervalSince1970];
     return t;
 }
@@ -52,9 +53,20 @@ static inline CGFloat aw_clamp(CGFloat v, CGFloat lo, CGFloat hi) {
     if (v) t.depth = [v boolValue] ? YES : NO;
     v = [dict objectForKey:@"depthAvailable"];
     if (v) t.depthAvailable = [v boolValue] ? YES : NO;
+    v = [dict objectForKey:@"styleVersion"];
+    t.styleVersion = v ? [v integerValue] : 1;
     v = [dict objectForKey:@"createdAt"];
     if (v) t.createdAt = [v integerValue];
     if (!t.depthAvailable) t.depth = NO;
+
+    // v2 -> v3：旧版默认的细体时钟升级为 iOS 16 风格粗体；用户自己选过的其他字体保留
+    if (t.styleVersion < 2) {
+        NSArray *oldThin = @[ @"HelveticaNeue-Thin", @"HelveticaNeue-UltraLight", @"HelveticaNeue-Light", @"HelveticaNeue" ];
+        if ([oldThin containsObject:t.fontName] || t.fontName.length == 0) {
+            t.fontName = @"system-heavy";
+        }
+        t.styleVersion = 2;
+    }
     return t;
 }
 
@@ -70,6 +82,7 @@ static inline CGFloat aw_clamp(CGFloat v, CGFloat lo, CGFloat hi) {
         @"dateStyle": [NSNumber numberWithInteger:self.dateStyle],
         @"depth": [NSNumber numberWithBool:self.depth],
         @"depthAvailable": [NSNumber numberWithBool:self.depthAvailable],
+        @"styleVersion": [NSNumber numberWithInteger:self.styleVersion],
         @"createdAt": [NSNumber numberWithInteger:self.createdAt],
     };
 }
@@ -86,6 +99,7 @@ static inline CGFloat aw_clamp(CGFloat v, CGFloat lo, CGFloat hi) {
     t.dateStyle = self.dateStyle;
     t.depth = self.depth;
     t.depthAvailable = self.depthAvailable;
+    t.styleVersion = self.styleVersion;
     t.createdAt = self.createdAt;
     return t;
 }
@@ -105,23 +119,25 @@ static inline CGFloat aw_clamp(CGFloat v, CGFloat lo, CGFloat hi) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         choices = @[
-            @{@"name": @"HelveticaNeue-Thin", @"title": @"细体"},
-            @{@"name": @"HelveticaNeue-UltraLight", @"title": @"超细"},
-            @{@"name": @"HelveticaNeue-Light", @"title": @"轻盈"},
-            @{@"name": @"HelveticaNeue", @"title": @"标准"},
-            @{@"name": @"AvenirNext-UltraLight", @"title": @"极细"},
+            @{@"name": @"system-heavy", @"title": @"粗体 · iOS 16"},
+            @{@"name": @"system-black", @"title": @"特粗"},
+            @{@"name": @"system-bold", @"title": @"标准粗体"},
+            @{@"name": @"AvenirNext-Heavy", @"title": @"现代特粗"},
+            @{@"name": @"AvenirNext-Bold", @"title": @"现代粗体"},
+            @{@"name": @"AvenirNext-DemiBold", @"title": @"现代半粗"},
+            @{@"name": @"Futura-Bold", @"title": @"几何粗体"},
+            @{@"name": @"HelveticaNeue-Bold", @"title": @"经典粗体"},
+            @{@"name": @"HelveticaNeue-CondensedBlack", @"title": @"窄黑"},
+            @{@"name": @"PingFangSC-Semibold", @"title": @"苹方粗"},
+            @{@"name": @"PingFangSC-Medium", @"title": @"苹方中"},
+            @{@"name": @"Georgia-Bold", @"title": @"衬线粗"},
+            @{@"name": @"Didot-Bold", @"title": @"衬线特粗"},
+            @{@"name": @"Baskerville-SemiBold", @"title": @"古典半粗"},
+            @{@"name": @"Copperplate-Bold", @"title": @"雕刻粗"},
             @{@"name": @"AvenirNext-Regular", @"title": @"现代"},
-            @{@"name": @"AvenirNext-DemiBold", @"title": @"粗黑"},
-            @{@"name": @"PingFangSC-Ultralight", @"title": @"苹方极细"},
-            @{@"name": @"PingFangSC-Thin", @"title": @"苹方细"},
-            @{@"name": @"PingFangSC-Light", @"title": @"苹方轻"},
-            @{@"name": @"PingFangSC-Regular", @"title": @"苹方"},
-            @{@"name": @"Futura-Medium", @"title": @"几何"},
-            @{@"name": @"Didot", @"title": @"衬线"},
-            @{@"name": @"Baskerville", @"title": @"古典"},
-            @{@"name": @"Copperplate", @"title": @"雕刻"},
+            @{@"name": @"AvenirNext-UltraLight", @"title": @"极细"},
+            @{@"name": @"HelveticaNeue-Thin", @"title": @"细体"},
             @{@"name": @"SnellRoundhand-Bold", @"title": @"手写"},
-            @{@"name": @"SavoyeLetPlain", @"title": @"花体"},
         ];
     });
     return choices;
@@ -154,7 +170,7 @@ static inline CGFloat aw_clamp(CGFloat v, CGFloat lo, CGFloat hi) {
     for (NSDictionary *d in [AWTheme fontChoices]) {
         if ([[d objectForKey:@"name"] isEqualToString:fontName]) return [d objectForKey:@"title"];
     }
-    return fontName.length > 0 ? fontName : @"细体";
+    return fontName.length > 0 ? fontName : @"粗体 · iOS 16";
 }
 
 - (NSString *)fontTitle {

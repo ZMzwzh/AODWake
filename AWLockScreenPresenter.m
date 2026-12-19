@@ -74,6 +74,14 @@ static BOOL AWLooksLikeTime(NSString *s) {
     return (colons == 1 || colons == 2) && digits >= 3 && other == 0;
 }
 
+#pragma mark - 跨进程通知（设置面板 → 打开图库）
+
+static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[AWLockScreenPresenter sharedPresenter] handleOpenGalleryRequest];
+    });
+}
+
 #pragma mark - 呈现器
 
 @implementation AWLockScreenPresenter {
@@ -88,6 +96,10 @@ static BOOL AWLooksLikeTime(NSString *s) {
     BOOL _started;
     BOOL _showing;
     BOOL _needsScan;
+    BOOL _prevAOD;
+    BOOL _prevAsleep;
+    BOOL _hasShownBefore;
+    BOOL _pendingWakeAnimation;
     NSInteger _tick;
     NSInteger _appliedRevision;
     NSString *_lastClock;
@@ -138,7 +150,27 @@ static BOOL AWLooksLikeTime(NSString *s) {
                                              selector:@selector(aw_weatherUpdated:)
                                                  name:AWWeatherDidUpdateNotification
                                                object:nil];
+
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
+                                    (__bridge const void *)self,
+                                    aw_galleryDarwinCallback,
+                                    CFSTR("com.qwenwork.aodwake.opengallery"),
+                                    NULL,
+                                    CFNotificationSuspensionBehaviorDeliverImmediately);
     AWLog(@"presenter started");
+}
+
+- (void)handleOpenGalleryRequest {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self handleOpenGalleryRequest]; });
+        return;
+    }
+    AWLog(@"open-gallery request from settings");
+    [[AODWakeManager sharedManager] wakeFromAODIfNeeded];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if ([AWGalleryViewController isPresented]) return;
+        [AWGalleryViewController presentGallery];
+    });
 }
 
 - (void)noteLockScreenLayout {
@@ -427,12 +459,20 @@ static BOOL AWLooksLikeTime(NSString *s) {
 - (void)aw_tick {
     if (![NSThread isMainThread]) return;
     AODWakeManager *mgr = [AODWakeManager sharedManager];
-    if ([mgr isAODActive]) return;               // AOD 黑底窗口盖住一切，不必更新锁屏层
+    BOOL aodNow = [mgr isAODActive];
+    BOOL asleepNow = [mgr isDisplayAsleep];
+    // AOD 结束或真正熄屏结束 → 屏幕被点亮：安排一次开屏过渡动画
+    if ((_prevAOD && !aodNow) || (_prevAsleep && !asleepNow && !aodNow)) {
+        if (_hasShownBefore) _pendingWakeAnimation = YES;
+    }
+    _prevAOD = aodNow;
+    _prevAsleep = asleepNow;
+    if (aodNow) return;                          // AOD 窗口盖住一切，不必更新锁屏层
     if (!AWPrefBool(@"LockOverlayEnabled", YES)) {
         [self aw_hideRestoreNative];
         return;
     }
-    if ([mgr isDisplayAsleep]) return;           // 真正熄屏中
+    if (asleepNow) return;                       // 真正熄屏中
 
     if (_needsScan || !_dateView || !_dateView.window) {
         [self aw_maybeScan];
@@ -477,6 +517,14 @@ static BOOL AWLooksLikeTime(NSString *s) {
     _showing = YES;
 
     [self aw_updateClockForce:NO];
+
+    if (_pendingWakeAnimation) {
+        _pendingWakeAnimation = NO;
+        _hasShownBefore = YES;
+        [_content playWakeTransition];
+    } else {
+        _hasShownBefore = YES;
+    }
 
     _tick++;
     if ((_tick % 10) == 0) {

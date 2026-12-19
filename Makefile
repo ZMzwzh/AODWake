@@ -22,3 +22,13 @@ AODWake_CFLAGS = -fobjc-arc -Wno-error -Wno-deprecated-declarations -Wno-unused-
 AODWake_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore CoreGraphics CoreImage ImageIO
 
 include $(THEOS_MAKE_PATH)/tweak.mk
+
+BUNDLE_NAME = AODWakePrefs
+AODWakePrefs_FILES = AODWakePrefs.m
+AODWakePrefs_CFLAGS = -fobjc-arc -Wno-error -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable
+AODWakePrefs_FRAMEWORKS = UIKit Foundation
+AODWakePrefs_INSTALL_PATH = /Library/PreferenceBundles
+AODWakePrefs_RESOURCE_DIRS = AODWakePrefs
+AODWakePrefs_LDFLAGS = -undefined dynamic_lookup
+
+include $(THEOS_MAKE_PATH)/bundle.mk

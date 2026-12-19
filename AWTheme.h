@@ -13,6 +13,7 @@
 @property (nonatomic, assign) NSInteger dateStyle;     // 0 日期+星期, 1 仅日期, 2 隐藏
 @property (nonatomic, assign) BOOL depth;              // 是否开启景深
 @property (nonatomic, assign) BOOL depthAvailable;     // 是否检测到可用的景深人像
+@property (nonatomic, assign) NSInteger styleVersion;  // 样式版本：2 = iOS 16 粗体大时钟 + 农历日期行
 @property (nonatomic, assign) NSInteger createdAt;     // unix 时间戳
 
 + (instancetype)themeWithDefaults;

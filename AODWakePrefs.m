@@ -1,0 +1,55 @@
+// AODWakePrefs.m — 设置 App 内的 AODWake 入口（PreferenceBundle）
+// 提供：一键打开锁屏壁纸图库（跨进程 Darwin 通知）、注销 SpringBoard，以及全部功能开关。
+#import <UIKit/UIKit.h>
+#import <Foundation/Foundation.h>
+#import <CoreFoundation/CoreFoundation.h>
+#import <objc/runtime.h>
+#import <dispatch/dispatch.h>
+#import <spawn.h>
+#import <sys/wait.h>
+
+extern int posix_spawn(pid_t *pid, const char *path, const void *file_actions, const void *attrp, char *const argv[], char *const envp[]);
+
+@interface PSListController : UIViewController
+- (id)specifiers;
+- (id)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
+- (void)reloadSpecifiers;
+@end
+
+@interface AODWakePrefsController : PSListController
+@end
+
+@implementation AODWakePrefsController {
+    NSArray *_specs;
+}
+
+- (id)specifiers {
+    if (!_specs) {
+        _specs = [self loadSpecifiersFromPlistName:@"Root" target:self];
+    }
+    return _specs;
+}
+
+- (void)aw_killProcess:(const char *)name {
+    pid_t pid = 0;
+    char *const args[] = { (char *)"killall", (char *)"-9", (char *)name, NULL };
+    posix_spawn(&pid, "/usr/bin/killall", NULL, NULL, args, NULL);
+}
+
+/// 「打开壁纸图库」：通知 SpringBoard 里的插件弹出图库，然后退出设置 App 让图库显示在最上层
+- (void)aw_openGallery {
+    // 用 CoreFoundation 的 Darwin 通知（等价 notify_post，且不依赖 libnotify 是否已加载）
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                         CFSTR("com.qwenwork.aodwake.opengallery"),
+                                         NULL, NULL, true);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [self aw_killProcess:"Preferences"];
+    });
+}
+
+/// 「注销 SpringBoard」
+- (void)aw_respring {
+    [self aw_killProcess:"SpringBoard"];
+}
+
+@end
