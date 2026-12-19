@@ -24,9 +24,14 @@ void AWPrefSetBool(NSString *key, BOOL value) {
 CGFloat AWPrefFloat(NSString *key, CGFloat fallback) {
     if (key.length == 0) return fallback;
     CFPreferencesAppSynchronize((__bridge CFStringRef)AW_DOMAIN);
-    Boolean exists = false;
-    float value = CFPreferencesGetAppFloatValue((__bridge CFStringRef)key, (__bridge CFStringRef)AW_DOMAIN, &exists);
-    return exists ? (CGFloat)value : fallback;
+    CFPropertyListRef raw = CFPreferencesCopyAppValue((__bridge CFStringRef)key, (__bridge CFStringRef)AW_DOMAIN);
+    if (raw == NULL) return fallback;
+    CGFloat result = fallback;
+    if (CFGetTypeID(raw) == CFNumberGetTypeID() || CFGetTypeID(raw) == CFBooleanGetTypeID()) {
+        result = (CGFloat)[(__bridge NSNumber *)raw doubleValue];
+    }
+    CFRelease(raw);
+    return result;
 }
 
 void AWPrefSetFloat(NSString *key, CGFloat value) {
