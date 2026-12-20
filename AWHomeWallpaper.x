@@ -12,7 +12,8 @@ static char kAWHomeWallpaperRevKey;
 static BOOL sAWHomeWallLogged = NO;
 
 static BOOL AWHomeWallpaperOn(void) {
-    return !AWSafeBootActive() && AWPrefBool(@"HomeWallpaperEnabled", YES);
+    // v5.5：改为实验开关，默认关闭（疑似改动主屏视图层级后影响 Dock / 文件夹背景与动画）
+    return !AWSafeBootActive() && AWPrefBool(@"HomeWallpaperEnabled", NO);
 }
 
 static UIView *AWHomeWallpaperRoot(UIView *from) {

@@ -102,7 +102,7 @@
 			<key>label</key>
 			<string>界面与性能</string>
 			<key>footerText</key>
-			<string>iPad 风格大 Dock：隐藏系统原背景、阴影与模糊层，改为更大的圆角毛玻璃（不改变 Dock 布局层级）。桌面壁纸同步：把图库里选中的壁纸也铺到主屏幕图标后面（纯叠加，不改系统壁纸数据库）。横屏旋转（实验，默认关）：放开主屏与锁屏的系统旋转限制（iPhone 6 默认锁竖屏），开启后重启 SpringBoard 生效。微信 iPad 模式：仅伪装微信进程的 iPad 形态，微信对非官方 iPad 登录有风控、可能封号，建议用小号并自担风险，开启后重启微信生效。流畅模式：把 SpringBoard 常规动画缩短到 0.65 倍并降低插件刷新频率。</string>
+			<string>iPad 风格大 Dock：只把系统原 Dock 背景透明化并去掉 Dock 投影，再换成圆角毛玻璃（不隐藏任何图标容器）。桌面壁纸同步（实验，默认关）：把图库里选中的壁纸铺到主屏幕图标后面；若开启后出现 Dock 消失 / 文件夹背景变纯色 / 文件夹动画消失，请关掉它并注销。横屏旋转（实验，默认关）：放开主屏与锁屏的系统旋转限制（iPhone 6 默认锁竖屏），开启后重启 SpringBoard 生效。微信 iPad 模式：仅伪装微信进程的 iPad 形态，微信对非官方 iPad 登录有风控、可能封号，建议用小号并自担风险，开启后重启微信生效。流畅模式：把 SpringBoard 常规动画缩短到 0.65 倍并降低插件刷新频率。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -120,13 +120,13 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>label</key>
-			<string>桌面壁纸同步为所选壁纸</string>
+			<string>桌面壁纸同步（实验，默认关）</string>
 			<key>key</key>
 			<string>HomeWallpaperEnabled</string>
 			<key>defaults</key>
 			<string>com.qwenwork.aodwake</string>
 			<key>default</key>
-			<true/>
+			<false/>
 		</dict>
 		<dict>
 			<key>cell</key>

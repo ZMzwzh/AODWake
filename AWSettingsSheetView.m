@@ -154,7 +154,7 @@ static UIColor *AWSettingsAccent(void) {
     y += 20.0;
     [self aw_switchRow:@"iPad 风格大 Dock（底部，无阴影）" key:@"DockStyleEnabled" def:YES y:y];
     y += 40.0;
-    [self aw_switchRow:@"桌面壁纸同步为所选壁纸" key:@"HomeWallpaperEnabled" def:YES y:y];
+    [self aw_switchRow:@"桌面壁纸同步（实验，默认关）" key:@"HomeWallpaperEnabled" def:NO y:y];
     y += 40.0;
     [self aw_switchRow:@"横屏旋转（实验，默认关）" key:@"LandscapeEnabled" def:NO y:y];
     y += 40.0;
