@@ -1,7 +1,13 @@
-# AODWake 5.6 —— iOS 16 风格锁屏 + iOS 27 风格弹性动画 + 稳定优先
+# AODWake 5.7 —— iOS 16 风格锁屏时钟 + iOS 27 弹性动画 + 自带图标引擎
 
 面向 **iPhone 6 / iOS 12.5.7（rootful，arm64，Amethyst + Sileo）** 的 SpringBoard 插件套件（Theos 工程，GitHub Actions 云编译）。
 
+> **5.7 变更**
+> - **移除壁纸功能**：锁屏不再绘制自定义壁纸/景深，背景始终透出系统壁纸；长按锁屏进入「锁屏时钟」，只剩「自定时钟」（字体/大小/颜色/位置/日期/小组件），无壁纸时自动创建只存样式的主题；`AWHomeWallpaper.x` 已删除。
+> - **电池外观默认生效**：`StatusBarStyleEnabled` 改回默认开启（电池内显百分比 + 圆角信号条），改动后注销 SpringBoard。
+> - **滑动锁屏时钟跟随**：自定义时钟改挂在日期视图所在的动作容器（`_dateView` 的、位于窗口根视图下的那一层容器）里，上滑时与原生时钟一起被系统移动/淡出。
+> - **图标引擎（不依赖 SnowBoard）**：新增 `AWIcons.x`，hook `SBIconImageView`，在桌面图标上叠加 `IconBundles/<bundleId>.png`；图标从 24 个扩充到 56 个（原有 24 个 + 新增 32 个：京东/百度地图/哔哩哔哩动画/酷狗/饿了么/滴滴/闲鱼/今日头条/剪映/腾讯会议/百度/百度网盘/夸克/豆瓣/携程/12306/王者荣耀/微信读书/飞书/得物/番茄小说/芒果TV + Apple 官方 iMovie/GarageBand/Pages/Keynote/Numbers/Apple TV/快捷指令/Apple Store/TestFlight/Podcasts，均来自 App Store 官方图标）；设置里新增「iOS 27 图标引擎」开关默认开。
+>
 > **5.6 新增**：iOS 27 风格弹性动画（默认开，`IOS27AnimationsEnabled`）——hook `UIView` 三个常规动画入口，把 0.05~1.2s 的普通动画替换为 Liquid Glass 式 spring 动画（damping 0.78、无初始速度、保留 BeginFromCurrentState / AllowUserInteraction 等 options），应用打开/关闭、文件夹、控制中心、锁屏开屏、通知等 SpringBoard 过渡统一变弹；流畅模式开启时优先走流畅模式；安全启动时自动跳过；可在设置里关闭。
 >
 > **5.5 变更（修复 5.4 反馈）**：① Dock 改为 5.0 已验证可见的实现——只透明化类名含 Background 的原生子视图 + 去 Dock 自身投影 + 底层毛玻璃，不再隐藏其它 chrome 子视图（5.4 的 Dock 消失即此引起）；② 桌面壁纸同步改为实验开关默认关（5.4 的文件夹纯色/动画消失疑似主屏层级被插层影响）；③ 横屏 / 状态栏仍默认关；④ 锁屏滑动时壁纸与时钟被顶掉属系统上滑时锁屏视图整体离窗，暂未彻底解决，其余时候显示正常。

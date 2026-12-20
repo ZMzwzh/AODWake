@@ -140,6 +140,10 @@ static UIWindow *sPreviousKeyWindow = nil;
     [self aw_buildScrollView];
     [self aw_buildBottomBar];
     [self rebuildCards];
+    _scrollView.hidden = YES;     // v5.7：不再展示壁纸卡片
+    _addButton.hidden = YES;
+    _deleteButton.hidden = YES;
+    _emptyLabel.hidden = NO;
 
     NSInteger cur = [[AWWallpaperStore sharedStore] currentIndex];
     if (cur >= 0 && cur < (NSInteger)_pages.count) {
@@ -185,7 +189,7 @@ static UIWindow *sPreviousKeyWindow = nil;
     [self.view addSubview:_topBar];
 
     _titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 13.0, W, 22.0)];
-    _titleLabel.text = @"锁定屏幕";
+    _titleLabel.text = @"锁屏时钟";
     _titleLabel.textAlignment = NSTextAlignmentCenter;
     _titleLabel.textColor = [UIColor whiteColor];
     _titleLabel.font = [UIFont systemFontOfSize:17.0 weight:UIFontWeightSemibold];
@@ -236,8 +240,8 @@ static UIWindow *sPreviousKeyWindow = nil;
     [_bottomBar addSubview:_addButton];
 
     _editButton = [UIButton buttonWithType:UIButtonTypeCustom];
-    _editButton.frame = CGRectMake(pad + bw + gap, by, bw, bh);
-    [_editButton setTitle:@"自定锁屏" forState:UIControlStateNormal];
+    _editButton.frame = CGRectMake(pad, by, W - pad * 2.0, bh);   // v5.7：壁纸功能移除，只保留「自定时钟」整行按钮
+    [_editButton setTitle:@"自定时钟（字体 · 大小 · 颜色 · 日期）" forState:UIControlStateNormal];
     [self aw_styleBarButton:_editButton color:[UIColor whiteColor]];
     [_editButton addTarget:self action:@selector(aw_editTapped) forControlEvents:UIControlEventTouchUpInside];
     [_bottomBar addSubview:_editButton];
@@ -270,7 +274,7 @@ static UIWindow *sPreviousKeyWindow = nil;
     _emptyLabel.textAlignment = NSTextAlignmentCenter;
     _emptyLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
     _emptyLabel.font = [UIFont systemFontOfSize:15.0];
-    _emptyLabel.text = @"还没有壁纸\n\n点下方「＋ 新增壁纸」从相册选择一张\n长按锁屏即可随时回到这里切换";
+    _emptyLabel.text = @"壁纸功能已移除，锁屏背景使用系统壁纸\n\n点下方「自定时钟」可调整字体、大小、颜色、位置与日期样式\n左上角「设置」可开关 Dock、电池外观、iOS 27 动画等功能";
     [self.view addSubview:_emptyLabel];
 }
 
@@ -278,11 +282,8 @@ static UIWindow *sPreviousKeyWindow = nil;
 
 - (void)aw_configureCard:(AWLockContentView *)card theme:(AWTheme *)theme {
     if (!card || !theme) return;
-    AWWallpaperStore *store = [AWWallpaperStore sharedStore];
-    UIImage *thumb = [store thumbImageForTheme:theme];
-    UIImage *depth = nil;
-    if (theme.depth && theme.depthAvailable) depth = [store depthThumbForTheme:theme];
-    [card applyTheme:theme wallpaper:thumb depth:depth animated:NO];
+    // v5.7：壁纸功能移除，卡片只用于预览时钟样式，不加载任何壁纸/景深图片
+    [card applyTheme:theme wallpaper:nil depth:nil animated:NO];
     [card setTimeText:[self aw_clockString]
               dateText:AWDateTextForStyle(theme.dateStyle, [NSDate date])
             dateHidden:(theme.dateStyle == 2)];
@@ -346,7 +347,7 @@ static UIWindow *sPreviousKeyWindow = nil;
         [_cardContents addObject:card];
     }
     _scrollView.contentSize = CGSizeMake(pw * (CGFloat)MAX(n, (NSUInteger)1), ch + 30.0);
-    _emptyLabel.hidden = (n > 0);
+    _emptyLabel.hidden = NO;   // v5.7：壁纸卡片隐藏，说明文字常显
     [self aw_updateCaptions];
 }
 
@@ -469,11 +470,9 @@ static UIWindow *sPreviousKeyWindow = nil;
 
 - (void)aw_editTapped {
     if (_busy || _sheet || _settingsSheet) return;
-    AWTheme *t = [[AWWallpaperStore sharedStore] currentTheme];
-    if (!t) {
-        [self aw_toast:@"请先添加一张壁纸"];
-        return;
-    }
+    // v5.7：没有壁纸也能编辑时钟样式（自动创建一个只存样式的主题）
+    AWTheme *t = [[AWWallpaperStore sharedStore] ensureStyleTheme];
+    if (!t) return;
     [self aw_showEditorSheetForTheme:t];
 }
 

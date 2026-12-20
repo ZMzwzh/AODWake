@@ -9,8 +9,8 @@
 #import "AWPrefs.h"
 
 static BOOL AWStatusBarStyleOn(void) {
-    // v5.3：状态栏重绘改为默认关闭的实验开关（涉及私有状态栏视图，先在稳定内核上验证）
-    return !AWSafeBootActive() && AWPrefBool(@"StatusBarStyleEnabled", NO);
+    // v5.7：按需求改为默认开启（电池内显百分比的 iOS 16 风格外观）；安全启动时自动跳过
+    return !AWSafeBootActive() && AWPrefBool(@"StatusBarStyleEnabled", YES);
 }
 
 static BOOL sAWSBLogged = NO;

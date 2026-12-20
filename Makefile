@@ -9,7 +9,7 @@ TWEAK_NAME = AODWake
 AODWake_FILES = Tweak.x \
 	AWDockStyle.x \
 	AWStatusBar.x \
-	AWHomeWallpaper.x \
+	AWIcons.x \
 	AWPrefs.m \
 	AWTheme.m \
 	AWImageUtil.m \

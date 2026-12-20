@@ -363,6 +363,21 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 /// v5.1：不再用“日期视图的几何可见性”判断——滑动解锁/滑出屏幕时日期视图会上移出屏幕或变透明，
 /// 旧逻辑会在那一瞬间把自定义时钟一起撤掉；现在只要它还在 window 里就保持挂载，解锁完成后系统
 /// 销毁锁屏视图（window 变 nil）才恢复原生状态。
+/// v5.7：找到“随锁屏滑动/动画一起变换”的容器 —— host（窗口下的根视图）里包含日期视图的那个直接子视图。
+/// 把自定义时钟挂到这个容器里，上滑解锁时它会和原生时钟一起被系统移动/淡出，而不是留在原地被顶掉。
+- (UIView *)aw_motionContainerInHost:(UIView *)host forDateView:(UIView *)dv {
+    if (!host || !dv) return host;
+    if (dv.superview == host) return host;
+    UIView *cur = dv;
+    int guard = 0;
+    while (cur.superview && cur.superview != host && guard < 40) {
+        cur = cur.superview;
+        guard++;
+    }
+    if (cur.superview == host) return cur;
+    return host;
+}
+
 - (BOOL)aw_lockScreenInWindow {
     if (!_dateView) return NO;
     UIView *v = _dateView;
@@ -406,9 +421,9 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 }
 - (void)aw_applyTheme:(AWTheme *)theme animated:(BOOL)animated {
     if (!_content || !theme) return;
-    AWWallpaperStore *store = [AWWallpaperStore sharedStore];
-    UIImage *wall = theme.file.length > 0 ? [store fullImageForTheme:theme] : nil;
-    UIImage *depth = (theme.depth && theme.depthAvailable) ? [store depthImageForTheme:theme] : nil;
+    // v5.7：壁纸功能已移除 —— 锁屏背景始终透出系统壁纸，只应用时钟样式（字体/大小/颜色/日期/位置）
+    UIImage *wall = nil;
+    UIImage *depth = nil;
     if (animated) {
         [_content transitionToTheme:theme wallpaper:wall depth:depth duration:0.35];
     } else {
@@ -537,8 +552,14 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
         _wasShowing = NO;
         return;
     }
-    _host = host;
-    [self aw_ensureContentInHost:host];
+    // v5.7：挂到日期视图所在的动作容器里（随滑动一起移动），找不到时退回 host
+    UIView *container = [self aw_motionContainerInHost:host forDateView:_dateView];
+    if (!container) container = host;
+    if (_host != container) {
+        AWDiagLog(@"overlay container -> %@ (host=%@)", AWClassName(container), AWClassName(host));
+    }
+    _host = container;
+    [self aw_ensureContentInHost:container];
     if (!_content) return;
 
     AWWallpaperStore *store = [AWWallpaperStore sharedStore];
@@ -563,7 +584,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     BOOL justAppeared = !_wasShowing;   // 锁屏刚从不可见变为可见（按电源键点亮 / 锁屏出现）
     // 5.1：锁屏还在窗口里就始终由自定义时钟接管；安全启动：仅当内容确实挂在锁屏宿主上时才隐藏原生标签
     if (AWSafeBootActive()) {
-        if (_content.superview == host && _content.window != nil) {
+        if (_content.superview == container && _content.window != nil) {
             [self aw_hideNativeLabels:YES];
         } else {
             [self aw_hideNativeLabels:NO];

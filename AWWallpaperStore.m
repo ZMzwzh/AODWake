@@ -116,6 +116,24 @@ static const CGFloat kAWThumbH = 640.0;
     return _revision;
 }
 
+- (AWTheme *)ensureStyleTheme {
+    [self ensureLoaded];
+    if (_themes.count == 0) {
+        AWTheme *t = [AWTheme themeWithDefaults];
+        t.identifier = @"__style__";
+        t.file = @"";
+        t.depth = NO;
+        t.depthAvailable = NO;
+        [_themes addObject:t];
+        _currentIndex = 0;
+        _revision++;
+        [self saveNow];
+        AWLog(@"style-only theme created (no wallpaper)");
+    }
+    [self clampCurrent];
+    return [_themes objectAtIndex:(NSUInteger)_currentIndex];
+}
+
 #pragma mark - 修改
 
 - (void)selectIndex:(NSInteger)index {

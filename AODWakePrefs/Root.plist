@@ -180,9 +180,29 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>图标</string>
+			<key>footerText</key>
+			<string>iOS 27 图标引擎（默认开启）：不需要 SnowBoard，也不需要手动在 SnowBoard 里勾主题；插件直接在桌面图标上叠加 Theme/IconBundles 里的官方图标（含系统应用与常见第三方 App）。关闭后立即恢复系统原图标。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>iOS 27 图标引擎（无需 SnowBoard）</string>
+			<key>key</key>
+			<string>IconPackEnabled</string>
+			<key>defaults</key>
+			<string>com.qwenwork.aodwake</string>
+			<key>default</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>状态栏</string>
 			<key>footerText</key>
-			<string>iOS 16 风格状态栏（实验，默认关闭）：电池重绘为圆角电池并在内部显示百分比（充电绿色、≤20% 红色、低电量模式黄色）；信号条改为圆角四格（取不到系统信号数据时自动保留原生）；Wi-Fi 保持系统原生。开启后重启 SpringBoard 生效；若启动异常，插件会自动进入安全启动并在 /var/mobile/Library/AODWake/diag.log 记录。</string>
+			<string>iOS 16 风格状态栏（默认开启）：电池重绘为圆角电池并在内部显示百分比（充电绿色、≤20% 红色、低电量模式黄色）；信号条改为圆角四格（取不到系统信号数据时自动保留原生）；Wi-Fi 保持系统原生。改动后注销 SpringBoard 生效；若启动异常，插件会自动进入安全启动并在 /var/mobile/Library/AODWake/diag.log 记录。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -194,7 +214,7 @@
 			<key>defaults</key>
 			<string>com.qwenwork.aodwake</string>
 			<key>default</key>
-			<false/>
+			<true/>
 		</dict>
 		<dict>
 			<key>cell</key>

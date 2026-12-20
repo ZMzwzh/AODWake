@@ -179,14 +179,27 @@ static UIColor *AWSettingsAccent(void) {
     [_content addSubview:animNote];
     y += 36.0;
 
+    // ---------- 图标 ----------
+    [self aw_section:@"图标与状态栏" y:y];
+    y += 20.0;
+    [self aw_switchRow:@"iOS 27 图标引擎（无需 SnowBoard）" key:@"IconPackEnabled" def:YES y:y];
+    y += 40.0;
+    UILabel *iconNote = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 28.0)];
+    iconNote.numberOfLines = 0;
+    iconNote.text = @"默认开启。插件自带图标引擎，直接在桌面叠加 iOS 27 风格官方图标（不依赖 SnowBoard，也不需要手动勾主题）。";
+    iconNote.textColor = [UIColor colorWithWhite:1.0 alpha:0.45];
+    iconNote.font = [UIFont systemFontOfSize:11.0];
+    [_content addSubview:iconNote];
+    y += 36.0;
+
     // ---------- 状态栏 ----------
     [self aw_section:@"状态栏" y:y];
     y += 20.0;
-    [self aw_switchRow:@"iOS 16 风格图标（实验，默认关）" key:@"StatusBarStyleEnabled" def:NO y:y];
+    [self aw_switchRow:@"iOS 16 风格图标（电池内显百分比）" key:@"StatusBarStyleEnabled" def:YES y:y];
     y += 40.0;
     UILabel *sbNote = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 28.0)];
     sbNote.numberOfLines = 0;
-    sbNote.text = @"默认关闭（实验）。开启并注销后：电池重绘为 iOS 16 圆角样式并在内部显示百分比（充电绿/低电量红/低电量模式黄）；信号条圆角化；Wi-Fi 保持原生。";
+    sbNote.text = @"默认开启。电池重绘为 iOS 16 圆角样式并在内部显示百分比（充电绿/低电量红/低电量模式黄）；信号条圆角化；Wi-Fi 保持原生。改动后注销 SpringBoard 生效。";
     sbNote.textColor = [UIColor colorWithWhite:1.0 alpha:0.45];
     sbNote.font = [UIFont systemFontOfSize:11.0];
     [_content addSubview:sbNote];
