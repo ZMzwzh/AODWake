@@ -315,6 +315,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
         if (idx > (NSInteger)host.subviews.count) idx = (NSInteger)host.subviews.count;
         [host insertSubview:_content atIndex:idx];
         AWLog(@"lock overlay attached (z=%ld)", (long)idx);
+        AWDiagLog(@"lock overlay attached z=%ld host=%@", (long)idx, AWClassName(host));
     }
     if (!CGRectEqualToRect(_content.frame, host.bounds)) {
         _content.frame = host.bounds;

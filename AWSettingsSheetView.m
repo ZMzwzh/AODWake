@@ -154,7 +154,7 @@ static UIColor *AWSettingsAccent(void) {
     y += 20.0;
     [self aw_switchRow:@"iPad 风格大 Dock（底部，无阴影）" key:@"DockStyleEnabled" def:YES y:y];
     y += 40.0;
-    [self aw_switchRow:@"主屏与锁屏支持横屏旋转" key:@"LandscapeEnabled" def:YES y:y];
+    [self aw_switchRow:@"横屏旋转（实验，默认关）" key:@"LandscapeEnabled" def:NO y:y];
     y += 40.0;
     [self aw_switchRow:@"微信 iPad 模式（有风控，建议小号）" key:@"WeChatPadMode" def:NO y:y];
     y += 36.0;
@@ -171,11 +171,11 @@ static UIColor *AWSettingsAccent(void) {
     // ---------- 状态栏 ----------
     [self aw_section:@"状态栏" y:y];
     y += 20.0;
-    [self aw_switchRow:@"iOS 16 风格图标（电池内显百分比）" key:@"StatusBarStyleEnabled" def:YES y:y];
+    [self aw_switchRow:@"iOS 16 风格图标（实验，默认关）" key:@"StatusBarStyleEnabled" def:NO y:y];
     y += 40.0;
     UILabel *sbNote = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 28.0)];
     sbNote.numberOfLines = 0;
-    sbNote.text = @"电池重绘为 iOS 16 圆角样式并在内部显示百分比（充电绿/低电量红/低电量模式黄）；信号条圆角化；Wi-Fi 保持系统原生。";
+    sbNote.text = @"默认关闭（实验）。开启并注销后：电池重绘为 iOS 16 圆角样式并在内部显示百分比（充电绿/低电量红/低电量模式黄）；信号条圆角化；Wi-Fi 保持原生。";
     sbNote.textColor = [UIColor colorWithWhite:1.0 alpha:0.45];
     sbNote.font = [UIFont systemFontOfSize:11.0];
     [_content addSubview:sbNote];

@@ -1,6 +1,6 @@
 Package: com.qwenwork.aodwake
 Name: AODWake · 锁屏壁纸
-Version: 5.2.0
+Version: 5.3.0
 Architecture: iphoneos-arm
 Description: iOS 16 风格锁屏：多壁纸图库与长按切换、铺满宽度的粗体大时钟、农历日期行、字体/颜色/大小/位置自定、电池/日历/天气小组件、人像景深近似、切换与开屏动画；图库内自带「设置」面板（无需 PreferenceLoader）；App Store 版本伪装（仅 App Store 生效，默认 18.0）与一键修复；附 iOS27 图标包。已移除全天候显示（AOD）；4.3 改用 App Store 官方图标、圆润粗体时钟、登录修复模式。
 Maintainer: qwenwork

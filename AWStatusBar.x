@@ -9,7 +9,8 @@
 #import "AWPrefs.h"
 
 static BOOL AWStatusBarStyleOn(void) {
-    return !AWSafeBootActive() && AWPrefBool(@"StatusBarStyleEnabled", YES);
+    // v5.3：状态栏重绘改为默认关闭的实验开关（涉及私有状态栏视图，先在稳定内核上验证）
+    return !AWSafeBootActive() && AWPrefBool(@"StatusBarStyleEnabled", NO);
 }
 
 static BOOL sAWSBLogged = NO;

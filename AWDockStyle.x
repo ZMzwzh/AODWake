@@ -18,7 +18,8 @@ static BOOL AWDockEnabled(void) {
 }
 
 static BOOL AWLandscapeEnabled(void) {
-    return !AWSafeBootActive() && AWPrefBool(@"LandscapeEnabled", YES);
+    // v5.3：横屏改为默认关闭的实验开关（iPhone 6 主屏横屏不是系统原生支持的形态）
+    return !AWSafeBootActive() && AWPrefBool(@"LandscapeEnabled", NO);
 }
 
 // 系统“外观件”类名关键字：背景、阴影、模糊、遮罩、壁纸反射等
@@ -129,11 +130,8 @@ static void AWDockApplyStyle(UIView *dock) {
         if (!CGRectEqualToRect(bg.frame, frame)) bg.frame = frame;
         CGFloat radius = MIN(34.0, frame.size.height * 0.5);
         if (fabs(bg.layer.cornerRadius - radius) > 0.1) bg.layer.cornerRadius = radius;
-        // 仅在确实不在最底层时才调整层级，避免在 layoutSubviews 里反复触发重新布局
-        NSArray *subs = dock.subviews;
-        if (subs.count > 0 && [subs objectAtIndex:0] != bg) {
-            [dock sendSubviewToBack:bg];
-        }
+        // v5.3：不再在 layoutSubviews 里 sendSubviewToBack / 改层级（5.1 疑似因此造成布局循环）
+        // 背景在创建时就 insertSubview:atIndex:0，之后不再调整顺序。
     } @catch (__unused NSException *e) {
     }
     sAWDockBusy = NO;

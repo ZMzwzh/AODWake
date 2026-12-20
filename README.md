@@ -1,8 +1,10 @@
-# AODWake 5.2 —— iOS 16 风格锁屏 + 无阴影 Dock + 横屏 + 设置注入 + iOS 16 状态栏 + 安全启动守护
+# AODWake 5.3 —— iOS 16 风格锁屏 + 稳定优先（实验功能默认关闭）+ 安全启动守护
 
 面向 **iPhone 6 / iOS 12.5.7（rootful，arm64，Amethyst + Sileo）** 的 SpringBoard 插件套件（Theos 工程，GitHub Actions 云编译）。
 
-> **5.2 修复「刚刷入就进安全模式」**：新增启动守护与安全启动（自动降级）。SpringBoard 启动时写 `bootstate=pending`，稳定运行 6 秒后写 `ok`；若上次启动在 6 秒内崩溃/被杀，本次自动写 `/var/mobile/Library/AODWake/safeboot` 进入安全启动——跳过 5.1 新增的 状态栏重绘 / Dock 重排 / 横屏 hook，退回 5.0 稳定行为，不再反复安全模式；面板里点「关闭安全启动并注销」可恢复全部功能。同时修正 Dock 在 `layoutSubviews` 中反复重排的隐患，并加 `diag.log` 诊断日志（`/var/mobile/Library/AODWake/diag.log`）。
+> **5.3「稳定优先」**：由于 5.1/5.2 在这台机器上仍会进安全模式，而 CrashReporter 里没有 SpringBoard 崩溃报告（只有内存压力下的 Jetsam 日志，SpringBoard 未被 jetsam 杀），判定为 5.1 新增的私有视图操作导致启动异常。5.3 把三个 5.1 新增项分级：**锁屏修复（原生时钟同步隐藏、滑动不消失）保留默认开启**；**Dock 去阴影保留默认开启但改为纯隐藏+零投影（彻底移除 `sendSubviewToBack`/层级调整/重复背景设置）**；**横屏旋转、iOS 16 状态栏重绘改为「实验开关」默认关闭**，可在设置里单独打开逐项验证。安全启动守护继续保留：启动后 6 秒内崩溃/被杀，下次自动降级到 5.0 行为，并在 `/var/mobile/Library/AODWake/diag.log` 记录 `boot begin / dock style on / statusbar battery style on / lock overlay attached / boot stable`，方便定位。
+>
+> 5.2 内容：新增启动守护与安全启动（自动降级）、Dock 防重入、`diag.log` 诊断日志。
 >
 > 5.1 内容：① Dock 去阴影 ② 主屏/锁屏可横屏 ③ 锁屏原生时间彻底隐藏、滑动不再消失 ④ 设置 App 直接出现 AODWake（不再依赖 PreferenceLoader）⑤ iOS 16 风格状态栏（电池内显百分比 + 圆角信号条）。
 
