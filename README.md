@@ -1,6 +1,12 @@
-# AODWake 5.3 —— iOS 16 风格锁屏 + 稳定优先（实验功能默认关闭）+ 安全启动守护
+# AODWake 5.4 —— iOS 16 风格锁屏 + 滑动保持 + 桌面壁纸同步 + 稳定优先
 
 面向 **iPhone 6 / iOS 12.5.7（rootful，arm64，Amethyst + Sileo）** 的 SpringBoard 插件套件（Theos 工程，GitHub Actions 云编译）。
+
+> **5.4 变更**
+> - **桌面壁纸同步（新增，默认开）**：`AWHomeWallpaper.x` hook `SBIconScrollView`，在主屏根视图里插一层 `UIImageView`（位于壁纸类子视图之后、图标列表之前），把图库当前选中的壁纸也铺到主屏幕图标后面；纯叠加视图，不改系统壁纸数据库，可在设置「桌面壁纸同步为所选壁纸」关闭。
+> - **滑动锁屏时时间与壁纸保持**：沿用 5.1 的“锁屏容器仍在窗口就保持挂载”逻辑（默认开，非实验开关）；上滑解锁/滑向密码界面时自定义时钟与壁纸随锁屏一起保留，不再瞬间消失。
+> - **新版本自动清空旧安全启动状态**：`AWBootGuardBegin` 增加版本标记 `marker`，升级到 5.4.0 首次启动会清掉旧版本留下的 `safeboot/bootstate/bootfails`，避免被旧状态误降级。
+> - 横屏旋转 / iOS 16 状态栏重绘仍为实验开关（默认关）。
 
 > **5.3「稳定优先」**：由于 5.1/5.2 在这台机器上仍会进安全模式，而 CrashReporter 里没有 SpringBoard 崩溃报告（只有内存压力下的 Jetsam 日志，SpringBoard 未被 jetsam 杀），判定为 5.1 新增的私有视图操作导致启动异常。5.3 把三个 5.1 新增项分级：**锁屏修复（原生时钟同步隐藏、滑动不消失）保留默认开启**；**Dock 去阴影保留默认开启但改为纯隐藏+零投影（彻底移除 `sendSubviewToBack`/层级调整/重复背景设置）**；**横屏旋转、iOS 16 状态栏重绘改为「实验开关」默认关闭**，可在设置里单独打开逐项验证。安全启动守护继续保留：启动后 6 秒内崩溃/被杀，下次自动降级到 5.0 行为，并在 `/var/mobile/Library/AODWake/diag.log` 记录 `boot begin / dock style on / statusbar battery style on / lock overlay attached / boot stable`，方便定位。
 >

@@ -488,15 +488,28 @@ void AWClearSafeBoot(void) {
     AWDiagLog(@"safeboot cleared by user");
 }
 
-/// 上电记录：上次启动若在 6 秒内崩溃/被杀（bootstate 停留在 pending），本次启动自动进入安全启动（关闭 5.1 新功能）。
+static NSString *const kAWPluginVersion = @"5.4.0";
+
+/// 上电记录：上次启动若在 6 秒内崩溃/被杀（bootstate 停留在 pending），本次启动自动进入安全启动（关闭新功能）。
 /// 稳定运行 6 秒后把 bootstate 写回 ok 并把失败计数清零。
+/// 新版本首次启动会清掉旧版本留下的安全启动/失败记录，给新版本一次干净的启动机会。
 void AWBootGuardBegin(void) {
     @try {
         NSString *dir = AWGuardDirPath();
         NSString *statePath = [dir stringByAppendingPathComponent:@"bootstate"];
         NSString *failsPath = [dir stringByAppendingPathComponent:@"bootfails"];
         NSString *sbPath = [dir stringByAppendingPathComponent:@"safeboot"];
+        NSString *verPath = [dir stringByAppendingPathComponent:@"marker"];
         NSFileManager *fm = [NSFileManager defaultManager];
+
+        NSString *oldVer = [NSString stringWithContentsOfFile:verPath encoding:NSUTF8StringEncoding error:NULL];
+        if (![oldVer isEqualToString:kAWPluginVersion]) {
+            [fm removeItemAtPath:sbPath error:NULL];
+            [fm removeItemAtPath:statePath error:NULL];
+            [fm removeItemAtPath:failsPath error:NULL];
+            [kAWPluginVersion writeToFile:verPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+            AWDiagLog(@"new build %@ (from %@) -> guard state reset", kAWPluginVersion, oldVer ?: @"none");
+        }
 
         NSString *prev = [NSString stringWithContentsOfFile:statePath encoding:NSUTF8StringEncoding error:NULL];
         int fails = 0;
