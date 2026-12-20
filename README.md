@@ -1,7 +1,9 @@
-# AODWake 5.5 —— iOS 16 风格锁屏 + 稳定优先（实验开关默认关）
+# AODWake 5.6 —— iOS 16 风格锁屏 + iOS 27 风格弹性动画 + 稳定优先
 
 面向 **iPhone 6 / iOS 12.5.7（rootful，arm64，Amethyst + Sileo）** 的 SpringBoard 插件套件（Theos 工程，GitHub Actions 云编译）。
 
+> **5.6 新增**：iOS 27 风格弹性动画（默认开，`IOS27AnimationsEnabled`）——hook `UIView` 三个常规动画入口，把 0.05~1.2s 的普通动画替换为 Liquid Glass 式 spring 动画（damping 0.78、无初始速度、保留 BeginFromCurrentState / AllowUserInteraction 等 options），应用打开/关闭、文件夹、控制中心、锁屏开屏、通知等 SpringBoard 过渡统一变弹；流畅模式开启时优先走流畅模式；安全启动时自动跳过；可在设置里关闭。
+>
 > **5.5 变更（修复 5.4 反馈）**：① Dock 改为 5.0 已验证可见的实现——只透明化类名含 Background 的原生子视图 + 去 Dock 自身投影 + 底层毛玻璃，不再隐藏其它 chrome 子视图（5.4 的 Dock 消失即此引起）；② 桌面壁纸同步改为实验开关默认关（5.4 的文件夹纯色/动画消失疑似主屏层级被插层影响）；③ 横屏 / 状态栏仍默认关；④ 锁屏滑动时壁纸与时钟被顶掉属系统上滑时锁屏视图整体离窗，暂未彻底解决，其余时候显示正常。
 >
 > **5.4 变更**

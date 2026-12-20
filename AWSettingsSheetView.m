@@ -168,7 +168,16 @@ static UIColor *AWSettingsAccent(void) {
     [_content addSubview:risk];
     y += 34.0;
     [self aw_switchRow:@"流畅模式（降低动画与刷新）" key:@"SmoothMode" def:NO y:y];
-    y += 46.0;
+    y += 40.0;
+    [self aw_switchRow:@"iOS 27 风格弹性动画" key:@"IOS27AnimationsEnabled" def:YES y:y];
+    y += 40.0;
+    UILabel *animNote = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 28.0)];
+    animNote.numberOfLines = 0;
+    animNote.text = @"默认开启。把 SpringBoard 常规 UIView 动画替换为 Liquid Glass 式 spring 弹性动画（应用/文件夹/控制中心等过渡更弹）；流畅模式开启时优先走流畅模式。";
+    animNote.textColor = [UIColor colorWithWhite:1.0 alpha:0.45];
+    animNote.font = [UIFont systemFontOfSize:11.0];
+    [_content addSubview:animNote];
+    y += 36.0;
 
     // ---------- 状态栏 ----------
     [self aw_section:@"状态栏" y:y];
