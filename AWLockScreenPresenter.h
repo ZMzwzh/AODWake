@@ -21,4 +21,8 @@
 - (void)handleOpenGalleryRequest;
 
 - (BOOL)isOverlayShowing;
+
+/// v5.11：锁屏控制器即将消失（解锁开始）/ 即将出现（锁屏出现）—— 立即隐藏 / 重新允许显示
+- (void)noteLockScreenWillDisappear;
+- (void)noteLockScreenWillAppear;
 @end

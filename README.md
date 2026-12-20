@@ -1,7 +1,12 @@
-# AODWake 5.10 —— 锁屏时钟淡入淡出跟随锁定状态 + 热门 App 优化 + 图标引擎（87 图标）
+# AODWake 5.11 —— 仅锁屏显示时钟（事件驱动即时隐藏）+ 热门 App 优化 + 图标引擎（87 图标）
 
 面向 **iPhone 6 / iOS 12.5.7（rootful，arm64，Amethyst + Sileo）** 的 SpringBoard 插件套件（Theos 工程，GitHub Actions 云编译）。
 
+> **5.11 变更**
+> - **除锁屏外任何地方都不显示时钟**：hook `SBLockScreenViewController(Base) -viewWillDisappear:/viewWillAppear:`，解锁动画一开始立即隐藏并置 `_suppressed`，直到锁屏再次出现（`viewWillAppear` / 状态轮询 0→1）才解除；`isLocked == NO` 时一律不显示。
+> - **进入桌面极速消失**：淡出时长 0.06s，随后 `aw_hideRestoreNative` 立即复位隐藏。
+> - **图标更圆**：遮罩圆角系数 0.275 → 0.33。
+>
 > **5.10 变更**
 > - **解锁瞬间淡出（0.12s）**：20Hz 轮询 `SBLockScreenManager isLocked`，锁定→未锁定即触发淡化并隐藏，进入桌面时已完全透明不遮挡；`aw_tick` 中 `isLocked == NO` 一律视为不在锁屏。
 > - **出现即刻淡入**：未锁定→锁定（锁屏拉下/点亮）立刻挂载内容并以 0.30s 透明度 0→1 渐变出现，配合开屏动画。

@@ -129,6 +129,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     NSTimer *_stateTimer;
     int _lastLocked;
     BOOL _fadingOut;
+    BOOL _suppressed;    // v5.11：锁屏控制器已开始消失（解锁/离开锁屏）→ 在重新出现前绝不显示
 }
 
 + (instancetype)sharedPresenter {
@@ -443,7 +444,8 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     _wasShowing = NO;
     [self aw_hideNativeLabels:NO];
     __weak typeof(self) weakSelf = self;
-    [UIView animateWithDuration:0.12
+    // v5.11：极速淡出 0.06s，进入桌面时已经完全透明
+    [UIView animateWithDuration:0.06
                           delay:0.0
                         options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
                      animations:^{
@@ -457,6 +459,26 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
                      }];
 }
 
+/// v5.11：锁屏控制器即将消失（解锁动画开始 / 离开锁屏）—— 立刻隐藏并禁止再次显示
+- (void)noteLockScreenWillDisappear {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self noteLockScreenWillDisappear]; });
+        return;
+    }
+    _suppressed = YES;
+    [self aw_fadeOutAndHide];
+}
+
+/// v5.11：锁屏控制器即将出现（锁定 / 锁屏拉下）—— 解除禁止并立即挂载淡入
+- (void)noteLockScreenWillAppear {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self noteLockScreenWillAppear]; });
+        return;
+    }
+    _suppressed = NO;
+    [self aw_tick];
+}
+
 - (void)aw_statePoll {
     if (![NSThread isMainThread]) return;
     if (AWSafeBootActive()) return;
@@ -465,9 +487,11 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     int prev = _lastLocked;
     _lastLocked = st;
     if (prev == 1 && st == 0) {
+        _suppressed = YES;             // 已解锁：直到再次锁定前都不显示
         [self aw_fadeOutAndHide];      // 解锁开始：立即淡出
     } else if (prev == 0 && st == 1) {
-        [self aw_tick];                // 刚锁定 / 锁屏拉下：立即挂载并淡入
+        _suppressed = NO;              // 刚锁定 / 锁屏拉下：解除禁止并立即挂载淡入
+        [self aw_tick];
     }
 }
 
@@ -612,8 +636,11 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     BOOL lockPresent = AWSafeBootActive()
         ? (_dateView != nil && _dateView.window != nil && AWViewIsVisible(_dateView))   // 5.0 稳定逻辑
         : [self aw_lockScreenInWindow];                                                // 5.1 滑动保持逻辑
-    // v5.10：系统明确处于未锁定（桌面）时一律视为不在锁屏，避免残留在桌面
-    if (AWLockedNow() == 0) lockPresent = NO;
+    // v5.11：锁屏开始消失后被抑制，或系统明确处于未锁定（桌面）→ 一律不显示
+    if (_suppressed) lockPresent = NO;
+    int lockState = AWLockedNow();
+    if (lockState == 0) lockPresent = NO;
+    if (!AWSafeBootActive() && lockState == 1 && !_suppressed && _dateView && _dateView.window != nil) lockPresent = YES;
     if (!lockPresent) {
         // v5.9：解锁/离开锁屏立即隐藏，不残留、不遮挡桌面
         [self aw_hideRestoreNative];

@@ -57,6 +57,29 @@ static BOOL AWDurationSpringEligible(NSTimeInterval duration) {
     return (duration > 0.05 && duration < 1.2);
 }
 
+// v5.11：锁屏控制器即将消失/出现 —— 立即隐藏自定义时钟（除锁屏外任何地方都不显示）
+%hook SBLockScreenViewController
+- (void)viewWillDisappear:(BOOL)animated {
+    %orig;
+    [[AWLockScreenPresenter sharedPresenter] noteLockScreenWillDisappear];
+}
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    [[AWLockScreenPresenter sharedPresenter] noteLockScreenWillAppear];
+}
+%end
+
+%hook SBLockScreenViewControllerBase
+- (void)viewWillDisappear:(BOOL)animated {
+    %orig;
+    [[AWLockScreenPresenter sharedPresenter] noteLockScreenWillDisappear];
+}
+- (void)viewWillAppear:(BOOL)animated {
+    %orig;
+    [[AWLockScreenPresenter sharedPresenter] noteLockScreenWillAppear];
+}
+%end
+
 %hook UIView
 
 + (void)animateWithDuration:(NSTimeInterval)duration animations:(void (^)(void))animations {
