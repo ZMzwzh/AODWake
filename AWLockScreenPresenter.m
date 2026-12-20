@@ -4,6 +4,23 @@
 #import "AWLockContentView.h"
 #import "AWGalleryViewController.h"
 #import "AWPrefs.h"
+#import <objc/message.h>
+
+// v5.10：读取 SpringBoard 锁屏状态（1=已锁定 0=未锁定 -1=取不到）
+static int AWLockedNow(void) {
+    Class mgr = objc_getClass("SBLockScreenManager");
+    if (!mgr) return -1;
+    SEL sh = NSSelectorFromString(@"sharedInstance");
+    id inst = nil;
+    if ([mgr respondsToSelector:sh]) inst = ((id (*)(id, SEL))objc_msgSend)(mgr, sh);
+    if (!inst) return -1;
+    SEL isl = NSSelectorFromString(@"isLocked");
+    if ([inst respondsToSelector:isl]) {
+        BOOL l = ((BOOL (*)(id, SEL))objc_msgSend)(inst, isl);
+        return l ? 1 : 0;
+    }
+    return -1;
+}
 
 #pragma mark - 轻量视图工具
 
@@ -108,6 +125,10 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     NSTimeInterval _lastScanTime;
     NSDateFormatter *_timeFmt;
 
+    // v5.10：锁定状态轮询（解锁瞬间淡出、出现立即淡入）
+    NSTimer *_stateTimer;
+    int _lastLocked;
+    BOOL _fadingOut;
 }
 
 + (instancetype)sharedPresenter {
@@ -122,6 +143,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     if (self) {
         _appliedRevision = -1;
         _lastBatteryPercent = -999;
+        _lastLocked = -2;
     }
     return self;
 }
@@ -144,6 +166,10 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     NSTimer *t = [NSTimer timerWithTimeInterval:0.3 target:self selector:@selector(aw_tick) userInfo:nil repeats:YES];
     _timer = t;
     [[NSRunLoop mainRunLoop] addTimer:t forMode:NSRunLoopCommonModes];
+
+    // v5.10：20Hz 轮询锁定状态，解锁瞬间就淡出、锁屏出现立刻淡入（不等 0.3s 心跳）
+    _stateTimer = [NSTimer timerWithTimeInterval:0.05 target:self selector:@selector(aw_statePoll) userInfo:nil repeats:YES];
+    [[NSRunLoop mainRunLoop] addTimer:_stateTimer forMode:NSRunLoopCommonModes];
 
 
     [[NSNotificationCenter defaultCenter] addObserver:self
@@ -405,6 +431,46 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     _showing = NO;
 }
 
+/// v5.10：解锁时立即淡出（0.12s）再隐藏，桌面出现前就已透明，不遮挡桌面
+- (void)aw_fadeOutAndHide {
+    if (_fadingOut) return;
+    if (!_content || _content.hidden || !_showing) {
+        [self aw_hideRestoreNative];
+        return;
+    }
+    _fadingOut = YES;
+    _showing = NO;
+    _wasShowing = NO;
+    [self aw_hideNativeLabels:NO];
+    __weak typeof(self) weakSelf = self;
+    [UIView animateWithDuration:0.12
+                          delay:0.0
+                        options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+                         self->_content.alpha = 0.0;
+                     }
+                     completion:^(BOOL finished) {
+                         AWLockScreenPresenter *ss = weakSelf;
+                         if (!ss) return;
+                         ss->_fadingOut = NO;
+                         [ss aw_hideRestoreNative];
+                     }];
+}
+
+- (void)aw_statePoll {
+    if (![NSThread isMainThread]) return;
+    if (AWSafeBootActive()) return;
+    int st = AWLockedNow();
+    if (st < 0) return;
+    int prev = _lastLocked;
+    _lastLocked = st;
+    if (prev == 1 && st == 0) {
+        [self aw_fadeOutAndHide];      // 解锁开始：立即淡出
+    } else if (prev == 0 && st == 1) {
+        [self aw_tick];                // 刚锁定 / 锁屏拉下：立即挂载并淡入
+    }
+}
+
 #pragma mark 主题应用
 
 /// 没有自定义壁纸时使用的默认主题：粗体大时钟 + 农历日期，背景透明显示系统壁纸
@@ -528,6 +594,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 
 - (void)aw_tick {
     if (![NSThread isMainThread]) return;
+    if (_fadingOut) { _tick++; return; }   // 淡出动画进行中，不要打断
     if (!AWPrefBool(@"LockOverlayEnabled", YES)) {
         [self aw_hideRestoreNative];
         _wasShowing = NO;
@@ -545,6 +612,8 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     BOOL lockPresent = AWSafeBootActive()
         ? (_dateView != nil && _dateView.window != nil && AWViewIsVisible(_dateView))   // 5.0 稳定逻辑
         : [self aw_lockScreenInWindow];                                                // 5.1 滑动保持逻辑
+    // v5.10：系统明确处于未锁定（桌面）时一律视为不在锁屏，避免残留在桌面
+    if (AWLockedNow() == 0) lockPresent = NO;
     if (!lockPresent) {
         // v5.9：解锁/离开锁屏立即隐藏，不残留、不遮挡桌面
         [self aw_hideRestoreNative];
@@ -599,6 +668,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     } else {
         [self aw_hideNativeLabels:YES];
     }
+    if (justAppeared) _content.alpha = 0.0;   // v5.10：出现时从透明淡入（渐变动画）
     _content.hidden = NO;
     _showing = YES;
 
@@ -609,6 +679,15 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
         [_content playWakeTransition];
     } else if (!_hasShownBefore) {
         _hasShownBefore = YES;
+    }
+    if (justAppeared) {
+        [UIView animateWithDuration:0.30
+                              delay:0.0
+                            options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
+                         animations:^{
+                             self->_content.alpha = 1.0;
+                         }
+                         completion:nil];
     }
     _wasShowing = YES;
 
