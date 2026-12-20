@@ -45,3 +45,10 @@ float AWBatteryLevel(void);
 void AWKillProcess(const char *name);
 /// 一键修复 App Store：清理 App Store / appstored 等缓存并重启相关服务
 void AWRepairAppStore(void);
+
+/// 安全启动守护（v5.2）：连续异常启动后自动降级到 5.0 稳定行为，避免反复进安全模式
+BOOL AWSafeBootActive(void);
+void AWClearSafeBoot(void);
+void AWBootGuardBegin(void);
+/// 诊断日志：追加到 /var/mobile/Library/AODWake/diag.log
+void AWDiagLog(NSString *fmt, ...);

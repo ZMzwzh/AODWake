@@ -1,8 +1,10 @@
-# AODWake 5.1 —— iOS 16 风格锁屏 + 无阴影 Dock + 横屏 + 设置注入 + iOS 16 状态栏
+# AODWake 5.2 —— iOS 16 风格锁屏 + 无阴影 Dock + 横屏 + 设置注入 + iOS 16 状态栏 + 安全启动守护
 
 面向 **iPhone 6 / iOS 12.5.7（rootful，arm64，Amethyst + Sileo）** 的 SpringBoard 插件套件（Theos 工程，GitHub Actions 云编译）。
 
-> 5.1 修复 5.0 真机反馈：① Dock 去阴影 ② 主屏/锁屏可横屏 ③ 锁屏原生时间彻底隐藏、滑动不再消失 ④ 设置 App 直接出现 AODWake（不再依赖 PreferenceLoader）⑤ iOS 16 风格状态栏（电池内显百分比 + 圆角信号条）。
+> **5.2 修复「刚刷入就进安全模式」**：新增启动守护与安全启动（自动降级）。SpringBoard 启动时写 `bootstate=pending`，稳定运行 6 秒后写 `ok`；若上次启动在 6 秒内崩溃/被杀，本次自动写 `/var/mobile/Library/AODWake/safeboot` 进入安全启动——跳过 5.1 新增的 状态栏重绘 / Dock 重排 / 横屏 hook，退回 5.0 稳定行为，不再反复安全模式；面板里点「关闭安全启动并注销」可恢复全部功能。同时修正 Dock 在 `layoutSubviews` 中反复重排的隐患，并加 `diag.log` 诊断日志（`/var/mobile/Library/AODWake/diag.log`）。
+>
+> 5.1 内容：① Dock 去阴影 ② 主屏/锁屏可横屏 ③ 锁屏原生时间彻底隐藏、滑动不再消失 ④ 设置 App 直接出现 AODWake（不再依赖 PreferenceLoader）⑤ iOS 16 风格状态栏（电池内显百分比 + 圆角信号条）。
 
 ## 一、功能清单
 

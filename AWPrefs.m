@@ -1,5 +1,6 @@
 #import "AWPrefs.h"
 #import <spawn.h>
+#import <stdarg.h>
 
 #pragma mark - 日志与偏好
 
@@ -439,4 +440,83 @@ void AWRepairAppStore(void) {
         AWKillProcess([name UTF8String]);
     }
     AWLog(@"App Store repaired: caches cleared, services restarted");
+}
+
+#pragma mark - 安全启动守护 / 诊断日志（v5.2）
+
+static NSString *const kAWGuardDir = @"/var/mobile/Library/AODWake";
+
+static NSString *AWGuardDirPath(void) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    if (![fm fileExistsAtPath:kAWGuardDir]) {
+        [fm createDirectoryAtPath:kAWGuardDir withIntermediateDirectories:YES attributes:nil error:NULL];
+    }
+    return kAWGuardDir;
+}
+
+void AWDiagLog(NSString *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    NSString *msg = [[NSString alloc] initWithFormat:fmt arguments:ap];
+    va_end(ap);
+    if (msg.length == 0) return;
+    @try {
+        NSString *path = [AWGuardDirPath() stringByAppendingPathComponent:@"diag.log"];
+        NSDateFormatter *df = [[NSDateFormatter alloc] init];
+        df.dateFormat = @"MM-dd HH:mm:ss";
+        NSString *line = [NSString stringWithFormat:@"[%@] %@\n", [df stringFromDate:[NSDate date]], msg];
+        NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:path];
+        if (!fh) {
+            [line writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        } else {
+            [fh seekToEndOfFile];
+            [fh writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
+            [fh closeFile];
+        }
+    } @catch (__unused NSException *e) { }
+}
+
+BOOL AWSafeBootActive(void) {
+    return [[NSFileManager defaultManager] fileExistsAtPath:[kAWGuardDir stringByAppendingPathComponent:@"safeboot"]];
+}
+
+void AWClearSafeBoot(void) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm removeItemAtPath:[kAWGuardDir stringByAppendingPathComponent:@"safeboot"] error:NULL];
+    [fm removeItemAtPath:[kAWGuardDir stringByAppendingPathComponent:@"bootstate"] error:NULL];
+    [fm removeItemAtPath:[kAWGuardDir stringByAppendingPathComponent:@"bootfails"] error:NULL];
+    AWDiagLog(@"safeboot cleared by user");
+}
+
+/// 上电记录：上次启动若在 6 秒内崩溃/被杀（bootstate 停留在 pending），本次启动自动进入安全启动（关闭 5.1 新功能）。
+/// 稳定运行 6 秒后把 bootstate 写回 ok 并把失败计数清零。
+void AWBootGuardBegin(void) {
+    @try {
+        NSString *dir = AWGuardDirPath();
+        NSString *statePath = [dir stringByAppendingPathComponent:@"bootstate"];
+        NSString *failsPath = [dir stringByAppendingPathComponent:@"bootfails"];
+        NSString *sbPath = [dir stringByAppendingPathComponent:@"safeboot"];
+        NSFileManager *fm = [NSFileManager defaultManager];
+
+        NSString *prev = [NSString stringWithContentsOfFile:statePath encoding:NSUTF8StringEncoding error:NULL];
+        int fails = 0;
+        if ([prev isEqualToString:@"pending"]) {
+            fails = [[NSString stringWithContentsOfFile:failsPath encoding:NSUTF8StringEncoding error:NULL] intValue] + 1;
+            [@"1" writeToFile:sbPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+            AWDiagLog(@"previous boot did not stabilize -> safe boot ON (fails=%d)", fails);
+        } else {
+            fails = 0;
+        }
+        [[NSString stringWithFormat:@"%d", fails] writeToFile:failsPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        [@"pending" writeToFile:statePath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        AWDiagLog(@"boot begin (safeBoot=%d prev=%@)", AWSafeBootActive(), prev ?: @"none");
+
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            @try {
+                [@"ok" writeToFile:statePath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+                [@"0" writeToFile:failsPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+                AWDiagLog(@"boot stable (survived 6s)");
+            } @catch (__unused NSException *e) { }
+        });
+    } @catch (__unused NSException *e) { }
 }

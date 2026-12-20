@@ -9,8 +9,10 @@
 #import "AWPrefs.h"
 
 static BOOL AWStatusBarStyleOn(void) {
-    return AWPrefBool(@"StatusBarStyleEnabled", YES);
+    return !AWSafeBootActive() && AWPrefBool(@"StatusBarStyleEnabled", YES);
 }
+
+static BOOL sAWSBLogged = NO;
 
 static __weak UIView *gAWBatteryItem = nil;
 static __weak UIView *gAWSignalItem = nil;
@@ -251,16 +253,28 @@ static void AWRestoreNativeChildren(UIView *item, UIView *keep) {
 static void AWBatteryApply(UIView *item) {
     if (!item) return;
     AWBatteryBadgeView *badge = objc_getAssociatedObject(item, &kAWBatteryBadgeKey);
+    if (!AWStatusBarStyleOn()) {
+        // 关闭/安全启动：不创建、不碰系统视图，仅恢复原生
+        if (badge) {
+            badge.hidden = YES;
+            AWRestoreNativeChildren(item, badge);
+        }
+        return;
+    }
     if (!badge) {
         badge = [[AWBatteryBadgeView alloc] initWithFrame:item.bounds];
         badge.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         objc_setAssociatedObject(item, &kAWBatteryBadgeKey, badge, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [item addSubview:badge];
     }
-    if (!AWStatusBarStyleOn()) {
+    if (item.bounds.size.width < 12.0 || item.bounds.size.height < 6.0) {
         badge.hidden = YES;
         AWRestoreNativeChildren(item, badge);
         return;
+    }
+    if (!sAWSBLogged) {
+        sAWSBLogged = YES;
+        AWDiagLog(@"statusbar battery style on: item=%@ bounds=%@", NSStringFromClass([item class]), NSStringFromCGRect(item.bounds));
     }
     badge.hidden = NO;
     if (!CGRectEqualToRect(badge.frame, item.bounds)) badge.frame = item.bounds;
@@ -305,14 +319,21 @@ static int AWSignalBarsOfItem(UIView *item) {
 static void AWSignalApply(UIView *item) {
     if (!item) return;
     AWSignalBarsView *badge = objc_getAssociatedObject(item, &kAWSignalBadgeKey);
+    if (!AWStatusBarStyleOn()) {
+        if (badge) {
+            badge.hidden = YES;
+            AWRestoreNativeChildren(item, badge);
+        }
+        return;
+    }
     if (!badge) {
         badge = [[AWSignalBarsView alloc] initWithFrame:item.bounds];
         badge.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         objc_setAssociatedObject(item, &kAWSignalBadgeKey, badge, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [item addSubview:badge];
     }
-    int bars = AWStatusBarStyleOn() ? AWSignalBarsOfItem(item) : -1;
-    if (bars < 0) {
+    int bars = AWSignalBarsOfItem(item);
+    if (bars < 0 || item.bounds.size.width < 10.0 || item.bounds.size.height < 6.0) {
         badge.hidden = YES;
         AWRestoreNativeChildren(item, badge);
         return;

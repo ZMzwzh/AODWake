@@ -215,7 +215,10 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
         UIView *v = [all objectAtIndex:i];
         if ([AWClassName(v) isEqualToString:@"SBFLockScreenDateView"]) {
             dv = v;
-            if (v.window != nil) break;   // 原生容器被我们整体隐藏，不能再按“可见”筛选
+            // 原生容器被我们整体隐藏，不能只按“可见”筛选；安全启动时退回 5.0 的可见性优先
+            if (v.window != nil) {
+                if (AWSafeBootActive() || AWViewIsVisible(v)) break;
+            }
         }
     }
     if (!dv) return;
@@ -341,15 +344,17 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 }
 
 - (void)aw_hideNativeLabels:(BOOL)hide {
+    BOOL safe = AWSafeBootActive();
     if (hide) {
-        // 整个原生日期/时钟容器一起隐藏：防止系统重排或刷新时个别标签又露出来
-        if (_dateView && !_dateView.hidden) _dateView.hidden = YES;
+        // 5.1 行为：整个原生日期/时钟容器一起隐藏，防止系统重排或刷新时个别标签又露出来
+        // 安全启动（5.0 行为）：只隐藏时钟/日期两个标签，不整体隐藏容器
+        if (!safe && _dateView && !_dateView.hidden) _dateView.hidden = YES;
         if (_timeView && !_timeView.hidden) _timeView.hidden = YES;
         if (_dateSysLabel && !_dateSysLabel.hidden) _dateSysLabel.hidden = YES;
     } else {
-        if (_dateView) _dateView.hidden = NO;
-        if (_timeView) _timeView.hidden = NO;
-        if (_dateSysLabel) _dateSysLabel.hidden = NO;
+        if (_dateView && _dateView.hidden) _dateView.hidden = NO;
+        if (_timeView && _timeView.hidden) _timeView.hidden = NO;
+        if (_dateSysLabel && _dateSysLabel.hidden) _dateSysLabel.hidden = NO;
     }
 }
 
@@ -515,7 +520,10 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     if (_needsScan || !_dateView || !_dateView.window) {
         [self aw_maybeScan];
     }
-    if (![self aw_lockScreenInWindow]) {
+    BOOL lockPresent = AWSafeBootActive()
+        ? (_dateView != nil && _dateView.window != nil && AWViewIsVisible(_dateView))   // 5.0 稳定逻辑
+        : [self aw_lockScreenInWindow];                                                // 5.1 滑动保持逻辑
+    if (!lockPresent) {
         [self aw_hideRestoreNative];
         _wasShowing = NO;
         _tick++;
@@ -552,8 +560,16 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     }
 
     BOOL justAppeared = !_wasShowing;   // 锁屏刚从不可见变为可见（按电源键点亮 / 锁屏出现）
-    // 锁屏还在窗口里就始终由自定义时钟接管：原生容器保持隐藏，避免滑动过程中原生时间闪现
-    [self aw_hideNativeLabels:YES];
+    // 5.1：锁屏还在窗口里就始终由自定义时钟接管；安全启动：仅当内容确实挂在锁屏宿主上时才隐藏原生标签
+    if (AWSafeBootActive()) {
+        if (_content.superview == host && _content.window != nil) {
+            [self aw_hideNativeLabels:YES];
+        } else {
+            [self aw_hideNativeLabels:NO];
+        }
+    } else {
+        [self aw_hideNativeLabels:YES];
+    }
     _content.hidden = NO;
     _showing = YES;
 

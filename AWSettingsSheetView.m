@@ -218,6 +218,18 @@ static UIColor *AWSettingsAccent(void) {
     [self aw_button:@"重启设置 App（刷新插件列表）" y:y color:[UIColor whiteColor] action:@selector(aw_restartPrefsTapped)];
     y += 56.0;
 
+    if (AWSafeBootActive()) {
+        UILabel *sb = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 44.0)];
+        sb.numberOfLines = 0;
+        sb.text = @"上次启动未稳定，已自动进入安全启动：状态栏 / iPad Dock / 横屏新功能暂时关闭（锁屏仍正常）。确认系统稳定后可点下面恢复。";
+        sb.textColor = [UIColor colorWithRed:1.0 green:0.62 blue:0.32 alpha:0.95];
+        sb.font = [UIFont systemFontOfSize:11.5];
+        [_content addSubview:sb];
+        y += 48.0;
+        [self aw_button:@"关闭安全启动并注销（恢复全部功能）" y:y color:[UIColor colorWithRed:1.0 green:0.72 blue:0.30 alpha:1.0] action:@selector(aw_clearSafeBootTapped)];
+        y += 56.0;
+    }
+
     // ---------- 其他 ----------
     [self aw_section:@"其他" y:y];
     y += 20.0;
@@ -269,6 +281,11 @@ static UIColor *AWSettingsAccent(void) {
 
 - (void)aw_restartPrefsTapped {
     AWKillProcess("Preferences");
+}
+
+- (void)aw_clearSafeBootTapped {
+    AWClearSafeBoot();
+    AWKillProcess("SpringBoard");
 }
 
 - (void)aw_respringTapped {

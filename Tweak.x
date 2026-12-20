@@ -16,6 +16,7 @@
 // 也不再会在系统每次重排后重新露出来（setHidden 兜底）。
 static void AWHideNativeDateViewIfNeeded(UIView *v) {
     if (!v) return;
+    if (AWSafeBootActive()) return;   // 安全启动：退回 5.0 行为
     if (!AWPrefBool(@"LockOverlayEnabled", YES)) return;
     if (v.window == nil) return;
     if (!v.hidden) v.hidden = YES;
@@ -37,7 +38,7 @@ static void AWHideNativeDateViewIfNeeded(UIView *v) {
 
 - (void)setHidden:(BOOL)hidden {
     UIView *v = (UIView *)self;
-    if (!hidden && v.window != nil && AWPrefBool(@"LockOverlayEnabled", YES)) {
+    if (!hidden && v.window != nil && !AWSafeBootActive() && AWPrefBool(@"LockOverlayEnabled", YES)) {
         hidden = YES;   // 系统想重新显示原生时钟时拦住
     }
     %orig(hidden);
@@ -74,6 +75,8 @@ static void AWHideNativeDateViewIfNeeded(UIView *v) {
 
 __attribute__((constructor)) static void aodwake_init(void) {
     @autoreleasepool {
+        // 安全启动守护：上一次启动若未稳定运行 6 秒，本次自动降级（关闭 5.1 新功能），避免反复进安全模式
+        AWBootGuardBegin();
         // 延迟到主线程启动呈现器（此时 SpringBoard 的 RunLoop 已就绪）
         dispatch_async(dispatch_get_main_queue(), ^{
             [[AWLockScreenPresenter sharedPresenter] start];
