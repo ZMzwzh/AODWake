@@ -17,11 +17,6 @@
 /// 开屏过渡动画：黑幕淡出 + 时钟滑上来并放大 + 日期与小组件渐显
 - (void)playWakeTransition;
 
-/// v5.8：顶部“灵动岛”胶囊锁标（锁屏出现时胶囊由短变长 + 锁图标弹入；解锁时锁梁打开 + 胶囊拉长淡出）
-- (void)playLockBadgeAppear;
-- (void)playLockBadgeUnlock;
-- (void)resetLockBadge;
-
 - (void)setTimeText:(NSString *)time dateText:(NSString *)date dateHidden:(BOOL)dateHidden;
 - (void)setBatteryPercent:(NSInteger)percent charging:(BOOL)charging;
 - (void)setCalendarText:(NSString *)text;

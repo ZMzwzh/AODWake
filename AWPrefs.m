@@ -488,7 +488,7 @@ void AWClearSafeBoot(void) {
     AWDiagLog(@"safeboot cleared by user");
 }
 
-static NSString *const kAWPluginVersion = @"5.8.0";
+static NSString *const kAWPluginVersion = @"5.9.0";
 
 /// 上电记录：上次启动若在 6 秒内崩溃/被杀（bootstate 停留在 pending），本次启动自动进入安全启动（关闭新功能）。
 /// 稳定运行 6 秒后把 bootstate 写回 ok 并把失败计数清零。

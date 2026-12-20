@@ -1,7 +1,12 @@
-# AODWake 5.8 —— iOS 16 风格锁屏时钟 + 灵动岛锁标动画 + 热门 App 优化 + 图标引擎
+# AODWake 5.9 —— 固定锁屏时钟 + 热门 App 优化 + 图标引擎（87 图标）
 
 面向 **iPhone 6 / iOS 12.5.7（rootful，arm64，Amethyst + Sileo）** 的 SpringBoard 插件套件（Theos 工程，GitHub Actions 云编译）。
 
+> **5.9 变更**
+> - **移除顶部「刘海/灵动岛」锁标动画**：删除 `AWLockGlyphView` 胶囊锁标全部代码。
+> - **时钟固定显示、解锁立即消失**：去掉 CADisplayLink 逐帧跟随平移；时钟固定在锁屏原位，只随锁屏整体淡出；解锁/离开锁屏时立即隐藏自定义层并复位 transform/alpha，不残留、不遮挡桌面。
+> - **按名称替换图标**：从 `C:\Users\ZM\Desktop\新建文件夹` 的 34 张 PNG 按应用名映射到 iOS bundle id 并裁成 180×180 覆盖：Safari、信息、邮件、电话/拨号、通讯录、日历、时钟、计算器、设置、相机、相册、地图、天气、健康、钱包、音乐、电视、播客、图书、家庭、指南针、便签→备忘录、文件管理→文件、查找iPhone、watch→Watch、FaceTime通话、iTunes Store、App Store、Filza，以及微信、QQ、抖音、哔哩哔哩、汽水音乐；图标总数 87 个（另保留 App Store 官方图标 53 个）。
+>
 > **5.8 变更**
 > - **时钟逐帧跟随滑动**：`CADisplayLink` 60fps 读取系统日期视图相对父容器的位置偏移与有效透明度，同步平移/淡出 `AWLockContentView`；解锁/关闭锁屏时不再瞬间消失——先播 0.36s 解锁动画（锁梁打开 + 胶囊拉长 + 整体放大淡出）再隐藏。
 > - **顶部“刘海/灵动岛”锁标**：`AWLockContentView` 新增矢量锁图标 + 黑色胶囊：锁屏出现时胶囊由短变长（scaleX 0.28→1 spring）+ 锁图标弹入；解锁时锁梁打开、胶囊横向拉长 1.42 倍并淡出；再次锁屏恢复闭合。

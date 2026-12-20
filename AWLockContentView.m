@@ -26,67 +26,6 @@
 }
 @end
 
-#pragma mark - 锁图标（矢量绘制，可开/合）
-
-@interface AWLockGlyphView : UIView
-@property (nonatomic, assign) BOOL open;
-@end
-
-@implementation AWLockGlyphView
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    self = [super initWithFrame:frame];
-    if (self) {
-        self.backgroundColor = [UIColor clearColor];
-        self.opaque = NO;
-        self.userInteractionEnabled = NO;
-        self.contentMode = UIViewContentModeRedraw;
-    }
-    return self;
-}
-
-- (void)setOpen:(BOOL)open {
-    if (_open == open) return;
-    _open = open;
-    [self setNeedsDisplay];
-}
-
-- (void)drawRect:(CGRect)rect {
-    CGContextRef ctx = UIGraphicsGetCurrentContext();
-    if (!ctx) return;
-    CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
-    if (w < 4.0 || h < 4.0) return;
-    UIColor *c = [UIColor colorWithWhite:1.0 alpha:0.96];
-
-    // 锁体
-    CGFloat bodyW = w * 0.64, bodyH = h * 0.42;
-    CGRect body = CGRectMake((w - bodyW) * 0.5, h * 0.52, bodyW, bodyH);
-    UIBezierPath *bp = [UIBezierPath bezierPathWithRoundedRect:body cornerRadius:bodyH * 0.28];
-    [c setFill];
-    [bp fill];
-
-    // 锁梁
-    CGFloat cx = w * 0.5;
-    CGFloat r = bodyW * 0.32;
-    CGFloat arcTop = self.open ? h * 0.06 : h * 0.14;
-    CGFloat legBottom = body.origin.y + (self.open ? -h * 0.06 : 1.2);
-    UIBezierPath *sp = [UIBezierPath bezierPath];
-    [sp moveToPoint:CGPointMake(cx - r, legBottom)];
-    [sp addLineToPoint:CGPointMake(cx - r, arcTop + r)];
-    [sp addArcWithCenter:CGPointMake(cx, arcTop + r) radius:r startAngle:M_PI endAngle:0 clockwise:YES];
-    if (self.open) {
-        [sp addLineToPoint:CGPointMake(cx + r, arcTop + r + r * 0.75)];   // 开锁：右腿缩短
-    } else {
-        [sp addLineToPoint:CGPointMake(cx + r, legBottom)];
-    }
-    sp.lineWidth = MAX(1.3, h * 0.085);
-    sp.lineCapStyle = kCGLineCapRound;
-    [c setStroke];
-    [sp stroke];
-}
-
-@end
-
 #pragma mark - 内容视图
 
 @implementation AWLockContentView {
@@ -100,9 +39,6 @@
     AWChipLabel *_calendarChip;
     AWChipLabel *_weatherChip;
     UIImageView *_depthView;
-    UIView *_lockPill;
-    AWLockGlyphView *_lockGlyph;
-    BOOL _lockPillShown;
 
     UIImage *_depthImage;
     NSString *_timeText;
@@ -213,82 +149,8 @@
         _depthView.hidden = YES;
         [self addSubview:_depthView];
 
-        // v5.8：顶部“灵动岛”胶囊 + 锁图标
-        _lockPill = [[UIView alloc] initWithFrame:CGRectZero];
-        _lockPill.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.74];
-        _lockPill.layer.masksToBounds = YES;
-        _lockPill.userInteractionEnabled = NO;
-        _lockPill.hidden = YES;
-        _lockGlyph = [[AWLockGlyphView alloc] initWithFrame:CGRectZero];
-        [_lockPill addSubview:_lockGlyph];
-        [self addSubview:_lockPill];
-    }
+            }
     return self;
-}
-
-#pragma mark - 顶部胶囊锁标
-
-- (void)resetLockBadge {
-    _lockPillShown = NO;
-    [_lockPill.layer removeAllAnimations];
-    [_lockGlyph.layer removeAllAnimations];
-    _lockPill.hidden = YES;
-    _lockPill.alpha = 0.0;
-    _lockPill.transform = CGAffineTransformIdentity;
-    _lockGlyph.open = NO;
-    _lockGlyph.alpha = 1.0;
-    _lockGlyph.transform = CGAffineTransformIdentity;
-}
-
-/// 锁屏出现：胶囊从短变长（“刘海变长”）+ 锁图标弹入
-- (void)playLockBadgeAppear {
-    if (!_theme) return;
-    [self layoutIfNeeded];
-    if (CGRectGetWidth(_lockPill.bounds) < 8.0) return;
-    _lockPillShown = YES;
-    _lockGlyph.open = NO;
-    _lockPill.hidden = NO;
-    _lockPill.alpha = 0.0;
-    _lockPill.transform = CGAffineTransformMakeScale(0.28, 0.84);
-    _lockGlyph.alpha = 0.0;
-    _lockGlyph.transform = CGAffineTransformMakeScale(0.45, 0.45);
-    [UIView animateWithDuration:0.60
-                          delay:0.02
-         usingSpringWithDamping:0.66
-          initialSpringVelocity:0.6
-                        options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
-                     animations:^{
-                         self->_lockPill.alpha = 1.0;
-                         self->_lockPill.transform = CGAffineTransformIdentity;
-                         self->_lockGlyph.alpha = 1.0;
-                         self->_lockGlyph.transform = CGAffineTransformIdentity;
-                     }
-                     completion:nil];
-}
-
-/// 解锁：锁梁打开 + 胶囊横向拉长并淡出
-- (void)playLockBadgeUnlock {
-    if (!_theme || _lockPill.hidden) return;
-    [self layoutIfNeeded];
-    CGFloat s = [self aw_scale];
-    _lockPillShown = NO;
-    _lockGlyph.open = YES;
-    _lockGlyph.transform = CGAffineTransformMakeTranslation(0.0, 1.0 * s);
-    [UIView animateWithDuration:0.40
-                          delay:0.0
-                        options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
-                     animations:^{
-                         self->_lockPill.transform = CGAffineTransformMakeScale(1.42, 1.0);
-                         self->_lockPill.alpha = 0.0;
-                         self->_lockGlyph.transform = CGAffineTransformMakeTranslation(0.0, -2.2 * s);
-                     }
-                     completion:^(BOOL finished) {
-                         self->_lockPill.hidden = YES;
-                         self->_lockPill.transform = CGAffineTransformIdentity;
-                         self->_lockGlyph.open = NO;
-                         self->_lockGlyph.alpha = 1.0;
-                         self->_lockGlyph.transform = CGAffineTransformIdentity;
-                     }];
 }
 
 - (CGFloat)aw_scale {
@@ -594,17 +456,7 @@
 
     _clockLabel.frame = CGRectMake(6.0 * s, cy0 - clockH * 0.5, w - 12.0 * s, clockH);
 
-    // ---------- 顶部“刘海”胶囊锁标 ----------
-    CGFloat pillH = 24.0 * s;
-    CGFloat pillW = 66.0 * s;
-    CGFloat pillY = 30.0 * s;
-    CGFloat pillLimit = cy0 - clockH * 0.5 - 10.0 * s - ( _dateHidden ? 0.0 : (dateH + 4.0 * s) ) - pillH;
-    if (pillY > pillLimit) pillY = MAX(24.0 * s, pillLimit);
-    _lockPill.frame = CGRectMake((w - pillW) * 0.5, pillY, pillW, pillH);
-    _lockPill.layer.cornerRadius = pillH * 0.5;
-    CGFloat glyphH = pillH * 0.66;
-    _lockGlyph.frame = CGRectMake((pillW - glyphH) * 0.5, (pillH - glyphH) * 0.5 + 0.5 * s, glyphH, glyphH);
-
+    
     // ---------- 日期：时钟正上方 ----------
     if (!_dateLabel.hidden && _dateLabel.text.length > 0) {
         CGFloat dy = cy0 - clockH * 0.5 - 2.0 * s - dateH * 0.5;

@@ -108,11 +108,6 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     NSTimeInterval _lastScanTime;
     NSDateFormatter *_timeFmt;
 
-    // v5.8：逐帧跟随（时钟随锁屏滑动移动）、解锁动画延迟隐藏
-    CADisplayLink *_link;
-    BOOL _unlocking;
-    CGPoint _restDateCenter;
-    BOOL _hasRest;
 }
 
 + (instancetype)sharedPresenter {
@@ -150,9 +145,6 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     _timer = t;
     [[NSRunLoop mainRunLoop] addTimer:t forMode:NSRunLoopCommonModes];
 
-    // v5.8：60fps 逐帧跟随 —— 读取系统日期视图在容器内的位置偏移，把自定义时钟同步平移，滑动锁屏时跟着走
-    _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(aw_frameTick)];
-    [_link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
 
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(aw_weatherUpdated:)
@@ -319,7 +311,6 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
         _lastCharging = NO;
     }
     if (_content.superview != host) {
-        _hasRest = NO;   // 换了父容器：重新记录日期视图静止基准
         [_content removeFromSuperview];
         NSInteger idx = [self aw_zIndexInHost:host];
         if (idx < 0) idx = 0;
@@ -402,60 +393,16 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 
 - (void)aw_hideRestoreNative {
     [self aw_hideNativeLabels:NO];
-    _hasRest = NO;
     if (_content) {
         _content.hidden = YES;
         _content.transform = CGAffineTransformIdentity;
         _content.alpha = 1.0;
-        [_content resetLockBadge];
     }
     if (!_showing && (_content == nil || _content.hidden)) {
         _showing = NO;
         return;
     }
     _showing = NO;
-}
-
-/// v5.8：CADisplayLink 逐帧回调。
-/// 偏移量在“_content 的父视图坐标系”里计算：
-///  - 若父容器本身随锁屏滑动/动画移动，日期视图相对容器位置不变 → 偏移 0，由容器带它走；
-///  - 若父容器没动（系统只移动日期视图那层），偏移非 0 → 直接把 _content 平移同样的距离，并同步透明度。
-- (void)aw_frameTick {
-    if (AWSafeBootActive()) return;
-    if (!_showing || !_content || _content.hidden || _unlocking) return;
-    UIView *dv = _dateView;
-    UIView *box = _content.superview;
-    if (!dv || !box || dv.window == nil) return;
-
-    CGPoint c = [dv.superview convertPoint:dv.center toView:box];
-    if (c.x == 0.0 && c.y == 0.0) return;
-    if (!_hasRest) {
-        _restDateCenter = c;
-        _hasRest = YES;
-    }
-    CGFloat dx = c.x - _restDateCenter.x;
-    CGFloat dy = c.y - _restDateCenter.y;
-    if (fabs(dx) < 0.7 && fabs(dy) < 0.7) {
-        _restDateCenter = c;   // 回到原位：更新静止基准
-        dx = 0.0;
-        dy = 0.0;
-    }
-    CGAffineTransform t = (fabs(dx) < 0.25 && fabs(dy) < 0.25) ? CGAffineTransformIdentity : CGAffineTransformMakeTranslation(dx, dy);
-    if (!CGAffineTransformEqualToTransform(_content.transform, t)) _content.transform = t;
-
-    // 有效透明度：沿日期视图的父链相乘（不含 box 自身）
-    CGFloat a = 1.0;
-    UIView *v = dv;
-    int guard = 0;
-    while (v && v != box && guard < 40) {
-        a *= v.alpha;
-        v = v.superview;
-        guard++;
-    }
-    if (v != box) a = 1.0;
-    if (a < 0.03) a = 0.0;
-    if (a > 1.0) a = 1.0;
-    if (fabs(_content.alpha - a) > 0.01) _content.alpha = a;
 }
 
 #pragma mark 主题应用
@@ -581,7 +528,6 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
 
 - (void)aw_tick {
     if (![NSThread isMainThread]) return;
-    if (_unlocking) { _tick++; return; }   // v5.8：解锁动画播放中，先不隐藏
     if (!AWPrefBool(@"LockOverlayEnabled", YES)) {
         [self aw_hideRestoreNative];
         _wasShowing = NO;
@@ -600,25 +546,7 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
         ? (_dateView != nil && _dateView.window != nil && AWViewIsVisible(_dateView))   // 5.0 稳定逻辑
         : [self aw_lockScreenInWindow];                                                // 5.1 滑动保持逻辑
     if (!lockPresent) {
-        // v5.8：锁屏正在关闭（解锁）—— 先播放“解锁动画”（锁梁打开 + 时间/胶囊淡出放大），动画播完再隐藏
-        if (_showing && _content && !_content.hidden && !AWSafeBootActive()) {
-            _unlocking = YES;
-            [_content playLockBadgeUnlock];
-            [UIView animateWithDuration:0.36
-                                  delay:0.0
-                                options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
-                             animations:^{
-                                 _content.transform = CGAffineTransformScale(_content.transform, 1.08, 1.08);
-                                 _content.alpha = 0.0;
-                             }
-                             completion:^(BOOL finished) {
-                                 self->_unlocking = NO;
-                                 [self aw_hideRestoreNative];
-                             }];
-            _wasShowing = NO;
-            _tick++;
-            return;
-        }
+        // v5.9：解锁/离开锁屏立即隐藏，不残留、不遮挡桌面
         [self aw_hideRestoreNative];
         _wasShowing = NO;
         _tick++;
@@ -679,10 +607,8 @@ static void aw_galleryDarwinCallback(CFNotificationCenterRef center, void *obser
     if (_hasShownBefore && justAppeared) {
         // 开屏过渡动画：黑幕淡出 + 时钟滑上来并放大 + 日期与小组件渐显
         [_content playWakeTransition];
-        [_content playLockBadgeAppear];   // v5.8：胶囊由短变长 + 锁图标弹入
     } else if (!_hasShownBefore) {
         _hasShownBefore = YES;
-        [_content playLockBadgeAppear];
     }
     _wasShowing = YES;
 
