@@ -40,6 +40,13 @@ AODWakeWeChatPad_FRAMEWORKS = UIKit Foundation CoreFoundation
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
+TWEAK_NAME = AODWakeAppBoost
+AODWakeAppBoost_FILES = AODWakeAppBoost.x AWPrefs.m
+AODWakeAppBoost_CFLAGS = -fobjc-arc -Wno-error -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable
+AODWakeAppBoost_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore
+
+include $(THEOS_MAKE_PATH)/tweak.mk
+
 TWEAK_NAME = AODWakePrefsInject
 AODWakePrefsInject_FILES = AODWakePrefsInject.x
 AODWakePrefsInject_CFLAGS = -fobjc-arc -Wno-error -Wno-deprecated-declarations -Wno-unused-function -Wno-unused-variable

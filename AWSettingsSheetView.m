@@ -179,6 +179,9 @@ static UIColor *AWSettingsAccent(void) {
     [_content addSubview:animNote];
     y += 36.0;
 
+    [self aw_switchRow:@"热门 App 优化（抖音/B站/QQ/微信/汽水音乐）" key:@"AppBoostEnabled" def:YES y:y];
+    y += 46.0;
+
     // ---------- 图标 ----------
     [self aw_section:@"图标与状态栏" y:y];
     y += 20.0;
@@ -208,7 +211,7 @@ static UIColor *AWSettingsAccent(void) {
     // ---------- 环境检查 ----------
     [self aw_section:@"环境检查" y:y];
     y += 20.0;
-    UILabel *env = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 128.0)];
+    UILabel *env = [[UILabel alloc] initWithFrame:CGRectMake(18.0, y, _width - 36.0, 146.0)];
     env.numberOfLines = 0;
     env.textColor = [UIColor colorWithWhite:1.0 alpha:0.62];
     env.font = [UIFont systemFontOfSize:11.5];
@@ -218,6 +221,7 @@ static UIColor *AWSettingsAccent(void) {
         @"/Library/MobileSubstrate/DynamicLibraries/AODWake.dylib",
         @"/Library/MobileSubstrate/DynamicLibraries/AODWakeStoreFix.dylib",
         @"/Library/MobileSubstrate/DynamicLibraries/AODWakeWeChatPad.dylib",
+        @"/Library/MobileSubstrate/DynamicLibraries/AODWakeAppBoost.dylib",
         @"/Library/MobileSubstrate/DynamicLibraries/AODWakePrefsInject.dylib",
         @"/Library/PreferenceBundles/AODWakePrefs.bundle/AODWakePrefs",
         @"/Library/Themes/AODWake iOS27 Icons.theme/IconBundles",
@@ -227,6 +231,7 @@ static UIColor *AWSettingsAccent(void) {
         @"AODWake 主插件",
         @"App Store 修复组件",
         @"微信 iPad 模式组件",
+        @"热门 App 优化组件（抖音/B站/QQ/微信/汽水音乐）",
         @"设置入口注入（设置内直接出现 AODWake）",
         @"设置面板 AODWakePrefs.bundle",
         @"图标主题（24 个官方 App 图标）",
@@ -238,7 +243,7 @@ static UIColor *AWSettingsAccent(void) {
     }
     env.text = envText;
     [_content addSubview:env];
-    y += 128.0;
+    y += 146.0;
     [self aw_button:@"重启设置 App（刷新插件列表）" y:y color:[UIColor whiteColor] action:@selector(aw_restartPrefsTapped)];
     y += 56.0;
 

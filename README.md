@@ -1,7 +1,13 @@
-# AODWake 5.7 —— iOS 16 风格锁屏时钟 + iOS 27 弹性动画 + 自带图标引擎
+# AODWake 5.8 —— iOS 16 风格锁屏时钟 + 灵动岛锁标动画 + 热门 App 优化 + 图标引擎
 
 面向 **iPhone 6 / iOS 12.5.7（rootful，arm64，Amethyst + Sileo）** 的 SpringBoard 插件套件（Theos 工程，GitHub Actions 云编译）。
 
+> **5.8 变更**
+> - **时钟逐帧跟随滑动**：`CADisplayLink` 60fps 读取系统日期视图相对父容器的位置偏移与有效透明度，同步平移/淡出 `AWLockContentView`；解锁/关闭锁屏时不再瞬间消失——先播 0.36s 解锁动画（锁梁打开 + 胶囊拉长 + 整体放大淡出）再隐藏。
+> - **顶部“刘海/灵动岛”锁标**：`AWLockContentView` 新增矢量锁图标 + 黑色胶囊：锁屏出现时胶囊由短变长（scaleX 0.28→1 spring）+ 锁图标弹入；解锁时锁梁打开、胶囊横向拉长 1.42 倍并淡出；再次锁屏恢复闭合。
+> - **热门 App 优化**：新增 `AODWakeAppBoost.dylib`（过滤：抖音 `com.ss.iphone.ugc.Aweme`、B站 `tv.danmaku.bilianime`/`tv.danmaku.bili`、QQ `com.tencent.mqq`、微信 `com.tencent.xin`、汽水音乐 `com.soda.music`），把应用内常规 UIView 动画时长 ×0.72、主线程优先级提到 0.9，降低动画帧占用使操作更跟手；不修改应用数据、不绕风控；开关「热门 App 优化」默认开。
+> - **图标引擎升级**：桌面图标统一裁成 iOS 17 风格圆角（半径 = 边长 22.37%）；从你提供的 `iOS26图标包_1_cn.sealili.icons` APK 中解析 `resources.arsc` + `appfilter.xml`，按 Android 包名 → iOS bundle id 映射提取并替换了 37 个应用图标（微信/QQ/抖音/B站/腾讯视频/爱奇艺/优酷/支付宝/淘宝/京东/拼多多/快手/小红书/微博/高德/百度地图/钉钉/网易云/QQ音乐/酷狗/美团/饿了么/滴滴/闲鱼/知乎/头条/剪映/腾讯会议/百度/百度网盘/夸克/豆瓣/携程/12306/王者荣耀/微信读书/芒果TV），另补汽水音乐 `com.soda.music` 官方图标；图标总数 58。
+>
 > **5.7 变更**
 > - **移除壁纸功能**：锁屏不再绘制自定义壁纸/景深，背景始终透出系统壁纸；长按锁屏进入「锁屏时钟」，只剩「自定时钟」（字体/大小/颜色/位置/日期/小组件），无壁纸时自动创建只存样式的主题；`AWHomeWallpaper.x` 已删除。
 > - **电池外观默认生效**：`StatusBarStyleEnabled` 改回默认开启（电池内显百分比 + 圆角信号条），改动后注销 SpringBoard。

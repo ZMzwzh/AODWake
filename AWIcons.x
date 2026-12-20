@@ -81,6 +81,10 @@ static void AWIconsApply(UIView *iv) {
     }
     if (!CGRectEqualToRect(overlay.frame, iv.bounds)) overlay.frame = iv.bounds;
     if (overlay.image != img) overlay.image = img;
+    // v5.8：无论原图什么形状，桌面统一裁成 iOS 17 风格圆角（圆角半径 ≈ 边长 22.37%）
+    CGFloat radius = CGRectGetWidth(iv.bounds) * 0.2237;
+    if (fabs(overlay.layer.cornerRadius - radius) > 0.15) overlay.layer.cornerRadius = radius;
+    overlay.layer.masksToBounds = YES;
     overlay.hidden = NO;
 }
 

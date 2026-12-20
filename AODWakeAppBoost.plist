@@ -1,0 +1,12 @@
+{
+	Filter = {
+		Bundles = (
+			"com.ss.iphone.ugc.Aweme",
+			"tv.danmaku.bilianime",
+			"tv.danmaku.bili",
+			"com.tencent.mqq",
+			"com.tencent.xin",
+			"com.soda.music"
+		);
+	};
+}

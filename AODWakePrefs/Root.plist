@@ -178,6 +178,18 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>热门 App 优化（抖音/B站/QQ/微信/汽水音乐）</string>
+			<key>key</key>
+			<string>AppBoostEnabled</string>
+			<key>defaults</key>
+			<string>com.qwenwork.aodwake</string>
+			<key>default</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>图标</string>
